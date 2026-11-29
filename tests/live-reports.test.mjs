@@ -87,3 +87,19 @@ test('third rotation reads refs, no extra request and repeated report IDs fail c
  assert.equal(liveReportHistory(snapshot,v,now).length,0);
  assert.equal(liveReadinessEvidence(developer,v.reports.rows[0].report,v,now),false);
 });
+
+test('new material checkpoint formats retain exact official HEAD and scoped authoring bars',()=>{
+ const builder=liveReportSources.find(x=>x.id==='builder');
+ const b={...row,issue_url:'https://api.github.com/repos/hdog960/Mythwrought/issues/507',html_url:'https://github.com/hdog960/Mythwrought/issues/507#issuecomment-1',
+ body:'MASTER BUILDER DEV / Personal SESSION 26 — material work. Candidate-specific qualification before expected-head nonforce promotion '+('b'.repeat(40))+' → '+head+' tree'+('c'.repeat(40))+'. 3B248/360 authored,barracks53/60,small20/20,medium20/20,large13/20,large3 3/5,institutions285/285 authored.'};
+ const cp=projectLiveComments([b])[0];
+ assert.equal(cp.head,head);
+ const result=roadmapCompletion([],builder,head,{...cp,exactLiveHead:true});
+ assert.equal(result.percent,null);
+ assert.equal(result.scopedCounts.length,6);
+ assert.deepEqual(result.scopedCounts.map(x=>x.amount),[248,53,20,20,13,285]);
+ const gi={...row,body:'Session09 material checkpoint — exact prior HEAD'+('b'.repeat(40))+'; official branch and PR543 readback exact'+head+'; 0/4 functional, 0 completed phase weight.'};
+ const g=projectLiveComments([gi])[0];
+ assert.equal(g.head,head);assert.equal(g.metrics[0].percent,0);
+ assert.equal(projectLiveComments([{...b,body:'Session26 Personal Master reservation: exact HEAD '+head}]).length,0);
+});

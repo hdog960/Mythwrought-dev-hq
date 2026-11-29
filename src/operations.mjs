@@ -166,7 +166,7 @@ export function blockerSummary(snapshot, developers = snapshot.developers) {
 }
 
 export function nextScheduledRun(developer, now = Date.now()) {
-  if (developer.scheduleEnabled !== true || !Number.isInteger(developer.minute) || !developer.timezone) return null;
+  if (developer.scheduleKind === 'one-time' || developer.scheduleEnabled !== true || !Number.isInteger(developer.minute) || !developer.timezone) return null;
   const start = Date.parse(developer.scheduleStartsAt);
   const after = Math.floor(now / 60_000) * 60_000 + 60_000;
   let candidate = Math.max(after, Number.isFinite(start) ? start : after);

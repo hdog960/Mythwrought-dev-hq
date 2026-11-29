@@ -17,7 +17,12 @@ function legacyHead(body) {
   ].map(m=>m[2].toLowerCase());
   if(promotions.length)return new Set(promotions).size===1?promotions[0]:null;
   const matches=[...intro.matchAll(/\b(?:exact\s+)?(?:official\s+)?HEAD\s*[:=]?\s*([a-f0-9]{40})\b/gi),
-    ...intro.matchAll(/\bofficial PR\d+ and candidate remain exact\s*([a-f0-9]{40})\b/gi)].map(m=>m[1].toLowerCase());
+    ...intro.matchAll(/\bofficial PR\d+ and candidate remain exact\s*([a-f0-9]{40})\b/gi),
+    ...body.matchAll(/\bofficial branch and PR\d+ readback exact\s*([a-f0-9]{40})\b/gi),
+    ...body.matchAll(/\bSE official PR545 remains\s*([a-f0-9]{40})\b/gi)].map(m=>m[1].toLowerCase());
+  // Prefer explicit final official readback over references to prior HEADs.
+  const final=[...body.matchAll(/\bofficial branch and PR\d+ readback exact\s*([a-f0-9]{40})\b/gi)].map(m=>m[1].toLowerCase());
+  if(final.length)return new Set(final).size===1?final[0]:null;
   const unique=[...new Set(matches)];
   return unique.length===1?unique[0]:null;
 }
@@ -26,16 +31,23 @@ function legacyMetrics(assignmentId,body) {
   const patterns={
     'magic-v1':/\b(\d{1,3})% fully qualified phase weights\b/i,
     'wildlife-v1':/\b(\d{1,3})% formally accepted\b/i,
-    'survival-v1':/\bformal phase credit\s*(\d{1,3})%/i,
+    'survival-v1':/\bformal(?: phase credit)?\s*(\d{1,3})%/i,
   };
   const pattern=patterns[assignmentId];
   const matches=pattern?[...body.matchAll(new RegExp(pattern.source,'gi'))]:[];
   if(matches.length===1&&Number(matches[0][1])<=100)metrics.push({kind:'formal',percent:Number(matches[0][1]),detail:'Explicit formal roadmap credit in owner checkpoint'});
-  if(['gathering-v1','gameplay-v1'].includes(assignmentId)&&/\b0 full (?:weighted phases|phase weights)\b/i.test(body))
+  if(['gathering-v1','gameplay-v1'].includes(assignmentId)&&/\b0 (?:full (?:weighted phases|phase weights)|completed phase weight)\b/i.test(body))
     metrics.push({kind:'formal',percent:0,detail:'Owner checkpoint explicitly reports zero fully credited phases'});
   if(assignmentId==='builder-manual-v1'){
     const m=body.match(/\b3B(\d+)\/360 authored,barracks(\d+)\/60,/i);
-    if(m&&Number(m[1])<=360&&Number(m[2])<=60)metrics.push({kind:'scope',percent:null,detail:'3B '+m[1]+'/360 authored; barracks '+m[2]+'/60 authored. Not overall catalog acceptance.'});
+    if(m&&Number(m[1])<=360&&Number(m[2])<=60){
+      const scopedCounts=[{label:'3B authored',amount:Number(m[1]),target:360},{label:'Barracks authored',amount:Number(m[2]),target:60}];
+      for(const [key,label,target] of [['small','Small barracks',20],['medium','Medium barracks',20],['large','Large barracks',20],['institutions','Institutions',285]]){
+        const found=body.match(new RegExp('(?:^|,)'+key+'(\\d+)/'+target+'(?: authored)?(?=,|\\.|$)','i'));
+        if(found&&Number(found[1])<=target)scopedCounts.push({label:label+' authored',amount:Number(found[1]),target});
+      }
+      metrics.push({kind:'scope',percent:null,detail:'3B '+m[1]+'/360 authored; barracks '+m[2]+'/60 authored. Not overall catalog acceptance.',scopedCounts});
+    }
   }
   return metrics;
 }
@@ -67,6 +79,8 @@ export function projectLiveComments(data) {
       // A link-only legacy checkpoint is not parsed for progress or execution.
       // Restrict to one unambiguous explicit HEAD in a checkpoint/session heading.
       if(!/^\s*(?:#{1,6}\s*)?(?:(?:[A-Z /_-]+DEV\s*(?:\/\s*Personal)?\s*)?SESSION\s*\d+|Session\s*\d+)/i.test(row.body))continue;
+      // Reservations are in-flight work notices, not completion checkpoints.
+      if(/^\s*(?:#{1,6}\s*)?Session\s*\d+[^\n]{0,80}\breservation\s*:/i.test(row.body))continue;
       const head=legacyHead(row.body);
       // Shared assignment sources cannot identify a legacy sender from owner ID alone.
       if(liveReportSources.filter(d=>d.reportSources.some(s=>s.number===n)).length!==1)continue;

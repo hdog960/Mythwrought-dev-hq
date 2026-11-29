@@ -38,7 +38,6 @@ with sync_playwright() as p:
     page=context.new_page()
     errors=[]
     page.on("pageerror",lambda error:errors.append(str(error)))
-    page.clock.install(time=datetime.now(timezone.utc))
     page.goto(BASE+"#home")
     for title in ["Active Manual Developers","Paused Manual Developers","Automatic Developers","Codex Roadmaps"]:
         expect(page.get_by_role("heading",name=title,exact=True)).to_be_visible()
@@ -47,8 +46,17 @@ with sync_playwright() as p:
         expect(page.locator('[data-continue-assignment="'+name+'"]')).to_be_disabled()
     expect(page.locator('[data-roadmap-progress="gameplay"]')).to_contain_text("25%")
     expect(page.locator('[data-continue-assignment="gameplay"]')).to_be_disabled()
-    page.clock.fast_forward(120001)
-    expect(page.locator('[data-continue-assignment="gameplay"]')).to_be_enabled(timeout=20000)
+    # Exercise one actual scheduled foreground interval; virtual time jumps can
+    # also jump request deadlines. Capture evidence if the real cycle fails.
+    try:
+        expect(page.locator('[data-continue-assignment="gameplay"]')).to_be_enabled(timeout=155000)
+        assert sum('/issues/comments?' in url for url in calls)>=2,calls
+        assert any('/actions/runs?' in url for url in calls),calls
+    except AssertionError:
+        print('API observations:', calls)
+        print('Readiness:', page.locator('[data-readiness-reason="gameplay"]').inner_text())
+        print('Browser errors:', errors)
+        raise
     for width,height in [(440,956),(956,440),(390,844)]:
         page.set_viewport_size({"width":width,"height":height})
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"),(width,height)

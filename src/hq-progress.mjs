@@ -28,7 +28,7 @@ export function roadmapCompletion(reports, developer, liveHead = null, checkpoin
   }
   if(checkpoint?.exactLiveHead&&checkpoint.head===liveHead&&checkpoint.metrics?.length){
     const m=checkpoint.metrics.find(x=>x.kind==='formal')??checkpoint.metrics[0];
-    return {percent:m.percent,detail:m.detail,scope:m.kind==='formal'?'Formal credit, not engineering estimate':'Scoped authoring count, not whole roadmap',source:checkpoint.source,head:checkpoint.head,historical:false};
+    return {percent:m.percent,detail:m.detail,scope:m.kind==='formal'?'Formal credit, not engineering estimate':'Scoped authoring count, not whole roadmap',source:checkpoint.source,head:checkpoint.head,historical:false,scopedCounts:m.scopedCounts??[]};
   }
   const item = reviewed[developer.assignmentId];
   if (item) return {percent:item.percent,detail:item.detail,scope:item.scope,

@@ -70,6 +70,7 @@ let lastGitHubCheck = 0;
 let liveAssignments = null;
 let checkingAssignments = false;
 let lastAssignmentCheck = 0;
+let assignmentTimer = null;
 let retainedLiveReports = [];
 const consumedKey = 'hq-consumed-continuations-v1';
 const storedConsumed = readLocal(consumedKey, {});
@@ -100,6 +101,7 @@ window.addEventListener('online', () => {
   load();
 });
 window.addEventListener('offline', () => {
+  clearTimeout(assignmentTimer);
   renderStatus();
   updateLiveGitHubPanels();
   for (const control of main.querySelectorAll('[data-continue-assignment]')) control.disabled = true;
@@ -107,8 +109,11 @@ window.addEventListener('offline', () => {
 });
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) { load(); checkUpdates(); void checkLiveAssignments(); }
+  else clearTimeout(assignmentTimer);
 });
-setInterval(() => { if (!document.hidden) { load(); checkUpdates(); void checkLiveAssignments(); } }, assignmentRefreshInterval);
+// Snapshot updates are independent of the live request scheduler. A request
+// started just after page initialization must not miss the next whole interval.
+setInterval(() => { if (!document.hidden) { load(); checkUpdates(); } }, assignmentRefreshInterval);
 
 function notify(message) {
   clearTimeout(toastTimer);
@@ -198,12 +203,21 @@ async function load(manual = false) {
   }
 }
 
+function scheduleAssignmentCheck() {
+  clearTimeout(assignmentTimer);
+  if(!navigator.onLine||document.hidden||checkingAssignments)return;
+  const due=Math.max(lastAssignmentCheck+assignmentRefreshInterval,liveAssignments?.retryAt??0);
+  assignmentTimer=setTimeout(()=>void checkLiveAssignments(),Math.max(25,Math.min(2147483647,due-Date.now())));
+}
+
 async function checkLiveAssignments() {
   if (!navigator.onLine || document.hidden || checkingAssignments ||
       Date.now() < Math.max(lastAssignmentCheck + assignmentRefreshInterval, liveAssignments?.retryAt ?? 0)) {
     if(snapshot) refreshLivePresentation();
+    scheduleAssignmentCheck();
     return;
   }
+  clearTimeout(assignmentTimer);
   checkingAssignments = true;
   for (const control of main.querySelectorAll('[data-continue-assignment]')) control.disabled = true;
   lastAssignmentCheck = Date.now();
@@ -216,6 +230,7 @@ async function checkLiveAssignments() {
   } finally {
     checkingAssignments = false;
     refreshLivePresentation();
+    scheduleAssignmentCheck();
   }
 }
 
@@ -442,6 +457,12 @@ function progressLine(developer) {
   } else block.append(el('div','hq-progress-unknown','Not yet measured'));
   block.append(muted((value.historical?'Historical evidence · ':'')+value.detail));
   if(value.scope)block.append(muted(value.scope));
+  for(const item of value.scopedCounts??[]){
+    const percentage=Math.floor(item.amount/item.target*100);
+    const bar=el('progress','hq-progress-bar');bar.max=item.target;bar.value=item.amount;
+    bar.setAttribute('aria-label',item.label+' '+item.amount+' of '+item.target+' authored');
+    block.append(el('div','hq-progress-label',el('span','',item.label),el('strong','',item.amount+'/'+item.target+' · '+percentage+'%')),bar);
+  }
   if(value.source)block.append(link('Progress evidence',value.source));
   block.append(developerLink(developer,'View roadmap details'));
   return block;
@@ -501,8 +522,9 @@ function teamPanel(category, developers) {
         developer.project, el('div', 'team-status', statusBadge(developer)), liveAssignmentLine(developer), progressLine(developer),
         manual ? actions(continuationButton(developer, report), openConversation(developer)) : null,
         manual ? readinessLine(developer,report) : null,
-        category === 'automatic' && developer.scheduleObservedAt
+        category === 'automatic' && (developer.scheduleObservedAt||developer.scheduleKind)
           ? scheduleBadge(developer) : null,
+        developer.category==='automatic'&&developer.lastSchedulerInvocation?muted('Last recorded invocation · '+time(developer.lastSchedulerInvocation)):null,
         category === 'codex' && report?.milestone ? el('span', '', `Milestone · ${report.milestone}`) : null,
       ]);
     })) : muted('No assignments match this account filter.'),
@@ -564,7 +586,7 @@ function home() {
 }
 
 function scheduleBadge(developer) {
-  return badge(developer.scheduleEnabled ? 'Schedule enabled when checked' : 'Schedule paused when checked',
+  return badge(developer.scheduleKind==='one-time'?'Disabled one-time schedule when checked':developer.scheduleEnabled ? 'Schedule enabled when checked' : 'Schedule paused when checked',
     developer.scheduleEnabled ? 'green' : 'gold');
 }
 
@@ -663,7 +685,8 @@ function developerDetail(id) {
   const schedule = developer.category === 'automatic' ? panel('Automation reporting', [
     fields([['Recorded minute slot', developer.minute === null ? 'Unknown' : `:${String(developer.minute).padStart(2, '0')}${developer.scheduleObservedAt ? '' : ' · creator brief'}`],
       ['Schedule timezone', developer.timezone],
-      ['Configuration when checked', developer.scheduleEnabled == null ? 'Unknown' : developer.scheduleEnabled ? 'Enabled' : 'Paused'],
+      ['Configuration when checked', developer.scheduleEnabled == null ? 'Unknown' : developer.scheduleKind==='one-time' ? 'Disabled one-time entry' : developer.scheduleEnabled ? 'Enabled' : 'Paused'],
+      ['Last recorded scheduler invocation (not outcome)',time(developer.lastSchedulerInvocation)],
       ['Schedule verified', developer.scheduleObservedAt ? time(developer.scheduleObservedAt) : 'Unknown'],
       ['Next scheduled occurrence', expected ? time(expected) : 'Unavailable'],
       ['Last recorded run completion', time(recorded?.completedAt)],

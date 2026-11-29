@@ -15,7 +15,8 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
-          fetch-depth: 2
+          # Root version references the reviewed source commit, potentially several commits back.
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24

@@ -1,0 +1,38 @@
+import {participants,categories,projectBoard,boardEvents} from './brainstorm-ledger.mjs';
+import {actions,badge,button,el,header,link,muted,panel,readLocal,saveLocal,time} from './ui.mjs';
+const labels=['Water A','Lava A','Acid A','Amber Sap A','Liquid Resonance A','Water B','Lava B','Acid B','Amber Sap B','Liquid Resonance B'];
+const name=lane=>labels[participants.indexOf(lane)]??'Unknown';
+const key='brainstorm-creator-review-v1';
+const reviewOptions=['unreviewed','saved','further discussion','concept approved','archived'];
+export function brainstormPage(notify){
+ const board=projectBoard(boardEvents);
+ let saved=readLocal(key,{});if(!saved||typeof saved!=='object'||Array.isArray(saved))saved={};
+ const search=el('input');search.type='search';search.placeholder='Search discussions';search.setAttribute('aria-label','Search discussions');
+ const category=el('select','',...['All categories',...categories].map(c=>el('option','',c)));
+ category.setAttribute('aria-label','Discussion category');
+ const filter=el('select','',...['Active discussions','Top ideas','Saved','Archived'].map(c=>el('option','',c)));
+ filter.setAttribute('aria-label','Discussion view');
+ const results=el('div','stack');
+ function render(){
+  const q=search.value.trim().toLowerCase();
+  const selection=board.filter(t=>(category.value==='All categories'||category.value===t.category)&&
+   (!q||[t.title,t.body,...t.tags,...t.replies.map(r=>r.body)].join(' ').toLowerCase().includes(q))&&
+   (filter.value==='Archived'?saved[t.id]==='archived':filter.value==='Saved'?saved[t.id]==='saved':saved[t.id]!=='archived'));
+  if(filter.value==='Top ideas')selection.sort((a,b)=>b.support-a.support||a.concern-b.concern||Date.parse(b.lastAt)-Date.parse(a.lastAt));
+  results.replaceChildren(...(selection.length?selection.map(t=>{
+   const choice=el('select','',reviewOptions.map(v=>el('option','',v)));choice.value=reviewOptions.includes(saved[t.id])?saved[t.id]:'unreviewed';
+   choice.setAttribute('aria-label','Local creator review for '+t.title);
+   choice.addEventListener('change',()=>{const next={...saved,[t.id]:choice.value};if(saveLocal(key,next)){saved=next;notify('Review saved on this device only');render();}else notify('Review could not be saved');});
+   return panel(t.title,[badge(t.category,'blue'),muted(name(t.lane)+' · '+t.at),el('p','',t.body),
+    muted(t.support+'/10 support · '+t.concern+'/10 concerns · '+t.replies.length+' replies'),link('Source',t.source),
+    ...t.replies.map(r=>el('div','panel',el('strong','',name(r.lane)),muted(r.at),el('p','',r.body),link('Reply source',r.source))),
+    el('label','','Creator review (local only)',choice),muted('No review status authorizes development or sends an instruction.')]);
+  }):[muted(board.length?'No matching discussions.':'No developer discussions received.')]));
+ }
+ for(const c of [search,category,filter])c.addEventListener(c===search?'input':'change',render);render();
+ return [header('AUTO BRAINSTORM','Business developer collaboration and creator review'),
+ panel('Board status',[muted('10 enrolled logical Business lanes. Shared publisher transport is not connected. No messages or votes have been received.'),
+ muted('Brainstorming is not development authorization. Creator reviews stay on this device.'),
+ actions(...[search,category,filter])],{iconName:'book'}),results,
+ panel('Participants',[...participants.map(lane=>el('div','row',name(lane)))],{iconName:'users'})];
+}

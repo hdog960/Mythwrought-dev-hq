@@ -7,6 +7,7 @@ import { liveReportHistory, liveCheckpoint } from './live-reports.mjs';
 import { appendReports } from './report-contract.mjs';
 import { freshFeed } from './live-heads.mjs';
 import { ideasPage } from './ideas.mjs';
+import { brainstormPage } from './brainstorm-page.mjs';
 import { congestion, studioTimeline, summarize } from './insights.mjs';
 import { accountLabels, accountOf, assignmentStatus, automaticSlots, continuationFor, conversationURL, scopedDevelopers } from './operations.mjs';
 import { blockersPanel, workloadPanel } from './dashboard.mjs';
@@ -22,6 +23,7 @@ const routes = [
   ['inbox', 'Command Center', 'inbox'], ['more', 'More', 'more'],
 ];
 const moreRoutes = [
+  ['brainstorm', 'AUTO BRAINSTORM', 'Business developer discussions and creator review'],
   ['notes', 'Creator Notes', 'Private notes stored in this browser'],
   ['congestion', 'Congestion', 'PR reviews, required gates, dependencies, and checkpoint coverage'],
   ['blockers', 'Blockers', 'Reported impediments and release constraints'],
@@ -196,7 +198,7 @@ async function load(manual = false) {
     loading = false;
     refresh.removeAttribute('aria-disabled');
     renderStatus();
-    const editingLocal = activePath === 'more/ideas' || activePath === 'more/notes' ||
+    const editingLocal = activePath === 'more/ideas' || activePath === 'more/notes' || activePath === 'more/brainstorm' ||
       Boolean(main.querySelector('form[data-preferences-dirty]'));
     if (!editingLocal && (activePath === null || former?.generatedAt !== snapshot?.generatedAt || loadError !== priorError)) render();
     if (navigator.onLine && !document.hidden) void checkLiveAssignments();
@@ -229,8 +231,8 @@ async function checkLiveAssignments() {
     }
   } finally {
     checkingAssignments = false;
-    refreshLivePresentation();
     scheduleAssignmentCheck();
+    refreshLivePresentation();
   }
 }
 
@@ -292,7 +294,8 @@ function liveGitHubPanel(staleOnly = false) {
   const section = panel('Live GitHub activity', [
     muted('Live developer report target: two minutes. PR, workflow and branch observations rotate at six-minute nominal intervals. Readiness may lock between fresh observations to remain conservative. Missing rows do not establish inactivity or readiness.'),
     fields([['Live report feed', freshFeed(liveAssignments?.reports,Date.now(),300000) ? time(liveAssignments.reports.observedAt) : 'Unavailable or expired'], ['Enrolled reports in recent window', liveAssignments?.reports?.state === 'ok' ? String(liveAssignments.reports.rows.filter(r=>r.kind==='report').length) : 'Unknown'], ['Live PR feed', freshFeed(liveAssignments?.pulls,Date.now()) ? time(liveAssignments.pulls.observedAt) : 'Unavailable or expired'], ['Live branch feed', freshFeed(liveAssignments?.refs,Date.now()) ? time(liveAssignments.refs.observedAt) : 'Unavailable or expired'], ['Live workflow feed', freshFeed(liveAssignments?.runs,Date.now()) ? time(liveAssignments.runs.observedAt) : 'Unavailable or expired'], ['Rate-limit backoff', liveAssignments?.retryAt > Date.now() ? time(liveAssignments.retryAt) : 'None']]),
-    checkingGitHub ? muted('Checking public GitHub…') : null,
+    liveAssignments?.attemptedAt ? fields([['Last live attempt',time(liveAssignments.attemptedAt)],['Next metadata slot',liveAssignments.nextMetadata], ...['reports','pulls','runs','refs'].filter(k=>liveAssignments[k]?.failure).map(k=>[k+' feed issue',liveAssignments[k].failure])]) : null,
+    checkingAssignments ? muted('Checking public GitHub…') : null,
     !navigator.onLine && liveGitHub ? muted('Offline. Showing the last direct check.') : null,
     liveGitHub ? fields([['Observed', time(liveGitHub.observedAt)],
       ['Game main', liveGitHub.mainHead ? link(short(liveGitHub.mainHead), 'https://github.com/hdog960/Mythwrought/commit/' + liveGitHub.mainHead) : 'Unavailable'],
@@ -570,6 +573,7 @@ function home() {
     liveGitHubPanel(true),
     focus ? null : el('div', 'team-grid hq-command-teams', ['manual', 'paused', 'automatic', 'codex'].map(category => teamPanel(category, developers))),
     nextAction,
+    panel('AUTO BRAINSTORM',[muted('Business developer discussion board · creator review'),actions(link('Open AUTO BRAINSTORM','#more/brainstorm','button'))],{iconName:'book'}),
     el('div', 'dashboard-grid', workloadPanel(snapshot, developers), blockersPanel(snapshot, developers)),
     focus ? outcomes : el('div', 'dashboard-grid',
       panel('Creator Notes', [
@@ -1000,7 +1004,7 @@ function automations() {
       oversight.length ? oversight.map(({ developer, latest, currentReport, accomplishments, failures, next, production }) => {
         const recorded = developer.lastSchedulerResult;
         const configuration = developer.scheduleEnabled == null ? 'Unavailable' : developer.scheduleEnabled ? 'Enabled when checked' : 'Paused when checked';
-        const slot = Number.isInteger(developer.minute) ? `Hourly at :${String(developer.minute).padStart(2, '0')}` : null;
+        const slot = Number.isInteger(developer.minute) ? `${developer.scheduleKind==='one-time'?'Recorded one-time slot':'Hourly at'} :${String(developer.minute).padStart(2, '0')}` : null;
         return el('details', 'activity-group', el('summary', '', `${developer.name} · ${developer.project}`),
           fields([['Profile', developerLink(developer, developer.name)], ['Schedule', slot ?
             `${slot}${developer.scheduleObservedAt ? ` · ${developer.timezone}` : ' · creator brief'}` : 'Unavailable'],
@@ -1076,6 +1080,7 @@ function render(navigate = false) {
       blockersPanel(snapshot, scopedAssignments(), true)] };
   if (route === 'more' && sub === 'ideas') content = ideasPage(notify);
   else if (route === 'more' && sub === 'notes') content = creatorNotesPage({ notify, copy });
+  else if (route === 'more' && sub === 'brainstorm') content = brainstormPage(notify);
   else if (route === 'more' && !sub) content = moreIndex();
   else if (!snapshot) content = [header('Development evidence unavailable', 'Load the published snapshot to view developer assignments and progress.'),
     panel('Snapshot status', [muted(loadError ? 'No validated snapshot is available on this device.' : 'Loading the latest published snapshot.'),

@@ -1,0 +1,15 @@
+# Operation Command Center — creator-approved eight-phase roadmap
+R1 Live Synchronization; R2 Developer Registry; R3 Developer Readiness; R4 Development Controls; R5 Roadmap Intelligence; R6 Command Center Redesign; R7 Production Qualification. All original qualification gates remain. Core reliability precedes expansion of R8.
+## HQ-R8 AUTO BRAINSTORM
+Creator amendment 2026-11-28: organized persistent collaborative message board exclusively for ten Business automatic developer slots; creator can review at leisure.
+- AB0 persistent append-only discussion contract and storage: initial model authored, shared transport/storage pending.
+- AB1 ten logical identities and authenticated participation: allowlist authored; real publisher enrollment pending, shared account cannot alone authenticate distinct workers.
+- AB2 threaded posts and replies: projection authored; real publisher transport pending.
+- AB3 categories, search, tags and duplicate ideas: first UI authored; semantic duplicates pending.
+- AB4 one vote per lane, constructive criticism: reducer authored; real participation pending.
+- AB5 collaborative refinement with retained alternatives: pending.
+- AB6 daily and weekly summaries of genuine discussion: pending.
+- AB7 creator review, save, archive, further discussion, concept approval: local review UI authored; shared review requests pending.
+- AB8 explicit creator-approved transfer to roadmap proposal: pending; never automatic game work.
+- AB9 synchronization, mobile/offline qualification: pending.
+No extra developer assignments, automation edits or scheduling changes, no Codex or paid service. No idea, vote, approval label or majority authorizes development. Do not expose private conversations or credentials. Keep disagreements, immutable history and provenance; avoid redundant posts or interruption of primary duties. Shared GitHub channel is proposed only if creator approves public visibility and publisher access. No real discussion exists yet. Do not fabricate data or publish on behalf of workers.

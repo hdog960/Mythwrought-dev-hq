@@ -44,7 +44,7 @@ export const assignmentRefreshInterval = 120000;
 export async function readLiveAssignments({ fetcher = fetch, now = Date.now, previous = null, reportPolling = false } = {}) {
   const next = { ...previous, attemptedAt: new Date(now()).toISOString(), retryAt: 0 };
   async function read(key, path, project) {
-    if (next.retryAt > now()) { next[key] = { ...previous?.[key], state: 'unavailable' }; return; }
+    if (next.retryAt > now()) { next[key] = { ...previous?.[key], state: 'unavailable', failure:'Rate-limit backoff' }; return; }
     try {
       const response = await fetcher(endpoint + path, {
         cache: 'no-store', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
@@ -57,11 +57,11 @@ export async function readLiveAssignments({ fetcher = fetch, now = Date.now, pre
         next.retryAt = Math.max(now() + assignmentRefreshInterval, Number.isFinite(reset) ? reset : 0, retry > 0 ? now() + retry : 0,
           response.status === 403 || response.status === 429 ? now() + 900000 : 0);
       }
-      if (!response.ok) throw Error('HTTP ' + response.status);
+      if (!response.ok) { next[key]={...previous?.[key],state:'unavailable',failure:'HTTP '+response.status};return; }
       const rows = project(await response.json());
       next[key] = { state: 'ok', observedAt: new Date(now()).toISOString(), rows };
-    } catch {
-      next[key] = { ...previous?.[key], state: 'unavailable' };
+    } catch (error) {
+      next[key] = { ...previous?.[key], state: 'unavailable', failure:error?.name==='TimeoutError'||error?.name==='AbortError'?'Request deadline exceeded':'Network or invalid response' };
     }
   }
   // Two requests per foreground cycle: reports every cycle, three metadata feeds rotate.

@@ -69,3 +69,6 @@ For a release while branch publishing is enabled, run the collector and build fr
 An owner can switch **Settings → Pages → Source → GitHub Actions** to use only artifact-based deployments. After that is verified, remove the generated root files in a regular release. The collector job keeps contents-read permission and public API fallback. The deploy job has Pages write and OIDC token permissions.
 
 Check the published `version.json` for the source SHA and shell version. Check `data/snapshot.json` for actual source freshness. On physical iPhone Safari, open the HQ URL, choose **Share → Add to Home Screen**, and test launch, portrait, landscape, and offline reopening after the first successful load. Use the reporting coverage page to verify source status through GitHub.
+
+## HQ-R8 AUTO BRAINSTORM
+See [HQ master roadmap](HQ_MASTER_ROADMAP.md). Initial read-only event projection and local creator review are separate from developer reporting, game authority and scheduler execution. Shared persistent transport and actual publisher identity enrollment remain pending. No synthetic discussions in production source.

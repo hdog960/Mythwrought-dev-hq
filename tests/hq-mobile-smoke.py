@@ -20,21 +20,39 @@ payload = dict(schemaVersion=1,publish=True,reportId="fixture-report-1",develope
 row = dict(id=1,issue_url="https://api.github.com/repos/hdog960/Mythwrought/issues/538",html_url=source,
     user=dict(id=343768368),author_association="OWNER",created_at=t,updated_at=t,
     body="<!-- mythwrought-hq-report:v1 -->\n```json\n"+json.dumps(payload)+"\n```")
-calls = []
-def route_api(route):
-    url = route.request.url
-    calls.append(url)
-    if "/issues/comments?" in url: data=[row]
-    elif "/pulls?" in url: data=[dict(number=d["pr"],state="open",head=dict(ref=d["branch"],sha=d["head"],repo=dict(full_name=d["repository"])))]
-    elif "/actions/runs?" in url: data=dict(workflow_runs=[])
-    elif "/matching-refs/" in url: data=[dict(ref="refs/heads/"+d["branch"],object=dict(type="commit",sha=d["head"]))]
-    else: data=[]
-    route.fulfill(status=200,content_type="application/json",headers={"Access-Control-Allow-Origin":"*"},body=json.dumps(data))
+# Serve fixtures as real HTTP resources from the existing local server.
+# The test-only URL mapping avoids browser interception after SW claim.
+# Production JS and its real two-minute timer remain unchanged.
+fixture_dir=Path("dist/fixture-github")
+fixture_dir.mkdir(exist_ok=True)
+for name,data in {
+    "reports":[row],
+    "pulls":[dict(number=d["pr"],state="open",head=dict(ref=d["branch"],sha=d["head"],repo=dict(full_name=d["repository"])))],
+    "runs":dict(workflow_runs=[]),
+    "refs":[dict(ref="refs/heads/"+d["branch"],object=dict(type="commit",sha=d["head"]))]
+}.items():
+    (fixture_dir/(name+".json")).write_text(json.dumps(data))
+mapping = """(() => {
+ const original=window.fetch.bind(window);
+ window.fixtureCalls=[];
+ window.fetch=async (url,options)=>{
+   const text=String(url);
+   if(!text.startsWith('https://api.github.com/repos/hdog960/Mythwrought/'))return original(url,options);
+   const name=text.includes('/issues/comments?')?'reports':text.includes('/pulls?')?'pulls':text.includes('/actions/runs?')?'runs':text.includes('/matching-refs/')?'refs':null;
+   if(!name)throw Error('Unexpected fixture endpoint');
+   const record={name,at:Date.now(),state:'pending'};
+   window.fixtureCalls.push(record);
+   try{
+      const response=await original(new URL('./fixture-github/'+name+'.json',location.href),options);
+      record.state=String(response.status);return response;
+   }catch(e){record.state='failed';throw e;}
+ };
+})();"""
 
 with sync_playwright() as p:
     browser=p.webkit.launch()
     context=browser.new_context(viewport={"width":440,"height":956},is_mobile=True,has_touch=True,device_scale_factor=3)
-    context.route("https://api.github.com/**",route_api)
+    context.add_init_script(mapping)
     page=context.new_page()
     errors=[]
     page.on("pageerror",lambda error:errors.append(str(error)))
@@ -50,13 +68,20 @@ with sync_playwright() as p:
     # also jump request deadlines. Capture evidence if the real cycle fails.
     try:
         expect(page.locator('[data-continue-assignment="gameplay"]')).to_be_enabled(timeout=155000)
-        assert sum('/issues/comments?' in url for url in calls)>=2,calls
-        assert any('/actions/runs?' in url for url in calls),calls
+        calls=page.evaluate('window.fixtureCalls')
+        reports=[x for x in calls if x['name']=='reports' and x['state']=='200']
+        assert len(reports)>=2,calls
+        assert reports[1]['at']-reports[0]['at']>=119000,calls
+        assert any(x['name']=='runs' and x['state']=='200' for x in calls),calls
     except AssertionError:
-        print('API observations:', calls)
+        print('API observations:', page.evaluate('window.fixtureCalls'))
         print('Readiness:', page.locator('[data-readiness-reason="gameplay"]').inner_text())
         print('Browser errors:', errors)
         raise
+    page.goto(BASE+"#more/brainstorm")
+    expect(page.get_by_role("heading",name="AUTO BRAINSTORM",exact=True)).to_be_visible()
+    expect(page.get_by_text("No developer discussions received.",exact=True)).to_be_visible()
+    page.goto(BASE+"#home")
     for width,height in [(440,956),(956,440),(390,844)]:
         page.set_viewport_size({"width":width,"height":height})
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"),(width,height)

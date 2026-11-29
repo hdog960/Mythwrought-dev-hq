@@ -17,7 +17,7 @@ function legacyHead(body) {
   ].map(m=>m[2].toLowerCase());
   if(promotions.length)return new Set(promotions).size===1?promotions[0]:null;
   const matches=[...intro.matchAll(/\b(?:exact\s+)?(?:official\s+)?HEAD\s*[:=]?\s*([a-f0-9]{40})\b/gi),
-    ...intro.matchAll(/\bofficial PR\d+ and candidate remain exact\s*([a-f0-9]{40})\b/gi),
+    ...intro.matchAll(/\bofficial (?:draft )?PR\d+ (?:and candidate remain|remains) exact\s*([a-f0-9]{40})\b/gi),
     ...body.matchAll(/\bofficial branch and PR\d+ readback exact\s*([a-f0-9]{40})\b/gi),
     ...body.matchAll(/\bSE official PR545 remains\s*([a-f0-9]{40})\b/gi)].map(m=>m[1].toLowerCase());
   // Prefer explicit final official readback over references to prior HEADs.
@@ -36,7 +36,7 @@ function legacyMetrics(assignmentId,body) {
   const pattern=patterns[assignmentId];
   const matches=pattern?[...body.matchAll(new RegExp(pattern.source,'gi'))]:[];
   if(matches.length===1&&Number(matches[0][1])<=100)metrics.push({kind:'formal',percent:Number(matches[0][1]),detail:'Explicit formal roadmap credit in owner checkpoint'});
-  if(['gathering-v1','gameplay-v1'].includes(assignmentId)&&/\b0 (?:full (?:weighted phases|phase weights)|completed phase weight)\b/i.test(body))
+  if(['gathering-v1','gameplay-v1'].includes(assignmentId)&&/\b0 (?:full (?:weighted phases|phase weights)|completed phase weights?)\b/i.test(body))
     metrics.push({kind:'formal',percent:0,detail:'Owner checkpoint explicitly reports zero fully credited phases'});
   if(assignmentId==='builder-manual-v1'){
     const m=body.match(/\b3B(\d+)\/360 authored,barracks(\d+)\/60,/i);

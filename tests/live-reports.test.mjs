@@ -41,5 +41,49 @@ test('report-first alternating poll never makes more than two API calls per cycl
  assert.equal(calls.length,4);
  assert.match(calls[0],/issues\/comments/);assert.match(calls[1],/pulls/);
  assert.match(calls[2],/issues\/comments/);assert.match(calls[3],/actions\/runs/);
- assert.equal(two.reports.rows[0].kind,'report');assert.equal(two.pulls.observedAt,t);
+ assert.equal(two.reports.rows[0].kind,'report');assert.equal(Date.parse(two.pulls.observedAt),Date.parse(t));
+});
+
+import {projectBranchRefs,observedAssignmentHead} from '../src/live-heads.mjs';
+import {roadmapCompletion} from '../src/hq-progress.mjs';
+test('branch-only refs are allowlisted and PR conflicts fail closed',()=>{
+ const builder=liveReportSources.find(x=>x.id==='builder');
+ const rows=projectBranchRefs([{ref:'refs/heads/'+builder.branch,object:{type:'commit',sha:head}},{ref:'refs/heads/unrelated-private-lane',object:{type:'commit',sha:head}}]);
+ assert.deepEqual(rows,[{branch:builder.branch,head}]);
+ const refs={state:'ok',observedAt:t,rows};
+ assert.equal(observedAssignmentHead(builder,{refs},now).head,head);
+ assert.equal(observedAssignmentHead(builder,{refs},now+420001),null);
+ assert.equal(observedAssignmentHead(developer,{...live(),refs:{...refs,rows:[{branch:d.branch,head:'b'.repeat(40)}]}},now),null);
+ assert.equal(projectBranchRefs([{ref:'refs/heads/'+builder.branch,object:{type:'commit',sha:head}},{ref:'refs/heads/'+builder.branch,object:{type:'commit',sha:'b'.repeat(40)}}]).length,0);
+});
+test('actual legacy checkpoint formats produce scoped evidence, never readiness',()=>{
+ const builder=liveReportSources.find(x=>x.id==='builder');
+ const b={...row,issue_url:'https://api.github.com/repos/hdog960/Mythwrought/issues/507',html_url:'https://github.com/hdog960/Mythwrought/issues/507#issuecomment-1',
+ body:'MASTER BUILDER DEV / Personal SESSION 25 — source batch. Candidate qualification before expected-head nonforce promotion '+('b'.repeat(40))+' → '+head+' tree '+('c'.repeat(40))+'. 3B245/360 authored,barracks50/60,small20/20. Historical acceptance unchanged.'};
+ const cp=projectLiveComments([b])[0];
+ assert.equal(cp.kind,'checkpoint');assert.equal(cp.head,head);
+ const v={reports:{state:'ok',observedAt:t,rows:[cp]},refs:{state:'ok',observedAt:t,rows:[{branch:builder.branch,head}]}};
+ const proof=liveCheckpoint(builder,v,now);
+ assert.equal(proof.exactLiveHead,true);
+ const value=roadmapCompletion([],builder,head,proof);
+ assert.equal(value.percent,null);assert.match(value.detail,/245\/360/);assert.match(value.detail,/50\/60/);
+ assert.equal(liveReadinessEvidence(builder,payload,v,now),false);
+ const magic=liveReportSources.find(x=>x.id==='magic');
+ const m={...row,issue_url:'https://api.github.com/repos/hdog960/Mythwrought/issues/541',html_url:'https://github.com/hdog960/Mythwrought/issues/541#issuecomment-1',body:'## Session09 — candidate promoted\n safely promoted official branch expected-head nonforce from '+('b'.repeat(40))+' to '+head+' tree '+('c'.repeat(40))+'. 0/3 ready, 0% fully qualified phase weights.'};
+ const record=projectLiveComments([m])[0];
+ assert.equal(record.head,head);assert.equal(record.metrics[0].percent,0);
+ const wrong={...record,exactLiveHead:false};
+ assert.notEqual(roadmapCompletion([],magic,head,wrong).source,record.source);
+ assert.equal(roadmapCompletion([],magic,head,{...record,exactLiveHead:true}).source,record.source);
+});
+test('third rotation reads refs, no extra request and repeated report IDs fail closed',async()=>{
+ const calls=[];
+ const fetcher=async url=>{calls.push(url);return Response.json(url.includes('/matching-refs/')?[]:url.includes('/issues/comments')?[row]:url.includes('/actions/runs')?{workflow_runs:[]}:[]);};
+ let state=null;
+ for(let i=0;i<3;i++)state=await readLiveAssignments({fetcher,now:()=>now+i*120000,previous:state,reportPolling:true});
+ assert.equal(calls.length,6);assert.match(calls[5],/matching-refs/);
+ const v=live(),other={...v.reports.rows[0].report,source:'https://github.com/hdog960/Mythwrought/issues/538#issuecomment-2'};
+ v.reports.rows.push({kind:'report',report:other});
+ assert.equal(liveReportHistory(snapshot,v,now).length,0);
+ assert.equal(liveReadinessEvidence(developer,v.reports.rows[0].report,v,now),false);
 });

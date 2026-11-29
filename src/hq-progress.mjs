@@ -12,7 +12,7 @@ const reviewed = Object.freeze({
   'dungeon-v1': {head:'7756e26ba3e9a8287782f696f8ed7ea6192d8967',path:'docs/forgotten-depths/SESSION_29.md',percent:null,detail:'Overall roadmap acceptance not stated',scope:'204/204 authored architectural signatures; 0 final accepted architecture'}
 });
 
-export function roadmapCompletion(reports, developer, liveHead = null) {
+export function roadmapCompletion(reports, developer, liveHead = null, checkpoint = null) {
   const current = liveHead || developer.head;
   const latest = latestFor(reports, developer.assignmentId);
   const plan = roadmapProgress(reports, developer.assignmentId);
@@ -25,6 +25,10 @@ export function roadmapCompletion(reports, developer, liveHead = null) {
       scope: 'Roadmap progress, not release acceptance', source: latest.source, head: latest.commit,
       historical: !current || latest.commit !== current || (developer.reportFeedState !== 'ok' && latest.provenance !== 'live-registered-public-comment'),
     };
+  }
+  if(checkpoint?.exactLiveHead&&checkpoint.head===liveHead&&checkpoint.metrics?.length){
+    const m=checkpoint.metrics.find(x=>x.kind==='formal')??checkpoint.metrics[0];
+    return {percent:m.percent,detail:m.detail,scope:m.kind==='formal'?'Formal credit, not engineering estimate':'Scoped authoring count, not whole roadmap',source:checkpoint.source,head:checkpoint.head,historical:false};
   }
   const item = reviewed[developer.assignmentId];
   if (item) return {percent:item.percent,detail:item.detail,scope:item.scope,

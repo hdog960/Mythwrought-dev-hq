@@ -1,10 +1,44 @@
 import { liveReportSources } from './live-report-sources.mjs';
 import { parseReport, appendReports, reportKey } from './report-contract.mjs';
 import { isISO, isSha, latestFor } from './model.mjs';
+import { freshFeed,reportFreshMs,observedAssignmentHead } from './live-heads.mjs';
 const root='https://api.github.com/repos/hdog960/Mythwrought/issues/';
 const web='https://github.com/hdog960/Mythwrought/';
-const fresh=(feed,now)=>feed?.state==='ok'&&now-Date.parse(feed.observedAt)>=0&&now-Date.parse(feed.observedAt)<=300000;
-const matchHead=(developer,live,now)=>fresh(live?.pulls,now)?live.pulls.rows.find(p=>p.number===developer.pr&&p.branch===developer.branch)?.head??null:null;
+const fresh=(feed,now)=>freshFeed(feed,now,reportFreshMs);
+const matchHead=(developer,live,now)=>observedAssignmentHead(developer,live,now)?.head??null;
+const shaPattern='([a-f0-9]{40})';
+
+// Narrow legacy parsing of known, explicit checkpoint wording. No execution
+// attestation or new release authority is synthesized from free-form prose.
+function legacyHead(body) {
+  const intro=body.slice(0,2000);
+  const promotions=[
+    ...intro.matchAll(new RegExp('(?:expected-head nonforce promotion|branch promoted nonforce expected-head from|promoted official branch expected-head nonforce from)\\s*'+shaPattern+'\\s*(?:→|to)\\s*'+shaPattern+'\\s+tree','gi')),
+  ].map(m=>m[2].toLowerCase());
+  if(promotions.length)return new Set(promotions).size===1?promotions[0]:null;
+  const matches=[...intro.matchAll(/\b(?:exact\s+)?(?:official\s+)?HEAD\s*[:=]?\s*([a-f0-9]{40})\b/gi),
+    ...intro.matchAll(/\bofficial PR\d+ and candidate remain exact\s*([a-f0-9]{40})\b/gi)].map(m=>m[1].toLowerCase());
+  const unique=[...new Set(matches)];
+  return unique.length===1?unique[0]:null;
+}
+function legacyMetrics(assignmentId,body) {
+  const metrics=[];
+  const patterns={
+    'magic-v1':/\b(\d{1,3})% fully qualified phase weights\b/i,
+    'wildlife-v1':/\b(\d{1,3})% formally accepted\b/i,
+    'survival-v1':/\bformal phase credit\s*(\d{1,3})%/i,
+  };
+  const pattern=patterns[assignmentId];
+  const matches=pattern?[...body.matchAll(new RegExp(pattern.source,'gi'))]:[];
+  if(matches.length===1&&Number(matches[0][1])<=100)metrics.push({kind:'formal',percent:Number(matches[0][1]),detail:'Explicit formal roadmap credit in owner checkpoint'});
+  if(['gathering-v1','gameplay-v1'].includes(assignmentId)&&/\b0 full (?:weighted phases|phase weights)\b/i.test(body))
+    metrics.push({kind:'formal',percent:0,detail:'Owner checkpoint explicitly reports zero fully credited phases'});
+  if(assignmentId==='builder-manual-v1'){
+    const m=body.match(/\b3B(\d+)\/360 authored,barracks(\d+)\/60,/i);
+    if(m&&Number(m[1])<=360&&Number(m[2])<=60)metrics.push({kind:'scope',percent:null,detail:'3B '+m[1]+'/360 authored; barracks '+m[2]+'/60 authored. Not overall catalog acceptance.'});
+  }
+  return metrics;
+}
 
 // Only structured, enrolled, owner-published, unedited comments become reports.
 // Ordinary comments are reduced to exact checkpoint links, never readiness claims.
@@ -33,15 +67,25 @@ export function projectLiveComments(data) {
       // A link-only legacy checkpoint is not parsed for progress or execution.
       // Restrict to one unambiguous explicit HEAD in a checkpoint/session heading.
       if(!/^\s*(?:#{1,6}\s*)?(?:(?:[A-Z /_-]+DEV\s*(?:\/\s*Personal)?\s*)?SESSION\s*\d+|Session\s*\d+)/i.test(row.body))continue;
-      const heads=[...row.body.matchAll(/\b(?:exact\s+)?(?:official\s+)?HEAD\s*[:=]?\s*([a-f0-9]{40})\b/gi)].map(m=>m[1].toLowerCase());
-      const unique=[...new Set(heads)];
-      if(unique.length!==1||!isSha(unique[0]))continue;
+      const head=legacyHead(row.body);
       // Shared assignment sources cannot identify a legacy sender from owner ID alone.
       if(liveReportSources.filter(d=>d.reportSources.some(s=>s.number===n)).length!==1)continue;
-      records.push({kind:'checkpoint',assignmentId:assignment.assignmentId,head:unique[0],source:row.html_url,observedAt:row.created_at});
+      records.push({kind:'checkpoint',assignmentId:assignment.assignmentId,head,source:row.html_url,observedAt:row.created_at,
+        metrics:isSha(head)?legacyMetrics(assignment.assignmentId,row.body):[]});
     }
   }
   return records;
+}
+
+function uniqueLiveReports(live) {
+  const groups=new Map();
+  for(const row of live?.reports?.rows??[]){
+    if(row.kind!=='report')continue;
+    const key=reportKey(row.report),previous=groups.get(key);
+    if(previous===undefined)groups.set(key,row.report);
+    else if(previous===null||JSON.stringify(previous)!==JSON.stringify(row.report))groups.set(key,null);
+  }
+  return [...groups.values()].filter(Boolean);
 }
 
 export function liveReportHistory(snapshot,live,now=Date.now()) {
@@ -49,9 +93,7 @@ export function liveReportHistory(snapshot,live,now=Date.now()) {
   if(!fresh(live?.reports,now))return published;
   const existing=new Set(published.map(reportKey));
   const added=[];
-  for(const record of live.reports.rows) {
-    if(record.kind!=='report')continue;
-    const r=record.report;
+  for(const r of uniqueLiveReports(live)) {
     const d=snapshot?.developers.find(x=>x.assignmentId===r.assignmentId);
     if(!d||d.historical||r.commit!==matchHead(d,live,now)||existing.has(reportKey(r)))continue;
     added.push(r);
@@ -72,13 +114,14 @@ export function liveReadinessEvidence(developer,report,live,now=Date.now()) {
   if(!report||!fresh(live?.reports,now))return false;
   const head=matchHead(developer,live,now);
   if(!head||head!==report.commit)return false;
-  const reports=live.reports.rows.filter(r=>r.kind==='report'&&r.report.assignmentId===developer.assignmentId).map(r=>r.report);
+  const reports=uniqueLiveReports(live).filter(r=>r.assignmentId===developer.assignmentId);
   const latest=latestFor(reports,developer.assignmentId);
   if(!latest||latest.reportId!==report.reportId||latest.commit!==head||
     latest.source!==report.source||latest.execution?.readyToContinue!==true||
     latest.execution?.state!=='complete'||latest.reportedAt!==report.reportedAt||
     latest.execution?.observedAt!==report.execution?.observedAt||
     latest.continuation!==report.continuation||latest.nextObjective!==report.nextObjective||
+    latest.releaseReadiness!==report.releaseReadiness||JSON.stringify(latest.dependencyIds??null)!==JSON.stringify(report.dependencyIds??null)||
     !Array.isArray(latest.blockers)||latest.blockers.length)return false;
   const checkpoint=liveCheckpoint(developer,live,now);
   return !checkpoint||Date.parse(checkpoint.observedAt)<=Date.parse(report.reportedAt);

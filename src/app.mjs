@@ -4,6 +4,8 @@ import { remainingSessions, roadmapProgress } from './estimates.mjs';
 import { roadmapCompletion } from './hq-progress.mjs';
 import { continuationReadiness } from './hq-readiness.mjs';
 import { liveReportHistory, liveCheckpoint } from './live-reports.mjs';
+import { appendReports } from './report-contract.mjs';
+import { freshFeed } from './live-heads.mjs';
 import { ideasPage } from './ideas.mjs';
 import { congestion, studioTimeline, summarize } from './insights.mjs';
 import { accountLabels, accountOf, assignmentStatus, automaticSlots, continuationFor, conversationURL, scopedDevelopers } from './operations.mjs';
@@ -68,6 +70,7 @@ let lastGitHubCheck = 0;
 let liveAssignments = null;
 let checkingAssignments = false;
 let lastAssignmentCheck = 0;
+let retainedLiveReports = [];
 const consumedKey = 'hq-consumed-continuations-v1';
 const storedConsumed = readLocal(consumedKey, {});
 let consumedReports = storedConsumed && typeof storedConsumed === 'object' && !Array.isArray(storedConsumed) ? storedConsumed : {};
@@ -198,15 +201,25 @@ async function load(manual = false) {
 async function checkLiveAssignments() {
   if (!navigator.onLine || document.hidden || checkingAssignments ||
       Date.now() < Math.max(lastAssignmentCheck + assignmentRefreshInterval, liveAssignments?.retryAt ?? 0)) {
-    if(snapshot) refreshContinuationControls();
+    if(snapshot) refreshLivePresentation();
     return;
   }
   checkingAssignments = true;
   for (const control of main.querySelectorAll('[data-continue-assignment]')) control.disabled = true;
   lastAssignmentCheck = Date.now();
-  try { liveAssignments = await readLiveAssignments({ previous: liveAssignments, reportPolling:true }); }
-  finally {
+  try {
+    liveAssignments = await readLiveAssignments({ previous: liveAssignments, reportPolling:true });
+    if(snapshot){
+      const incoming=liveReportHistory(snapshot,liveAssignments).filter(r=>r.provenance==='live-registered-public-comment');
+      retainedLiveReports=appendReports(retainedLiveReports,incoming).slice(-400);
+    }
+  } finally {
     checkingAssignments = false;
+    refreshLivePresentation();
+  }
+}
+
+function refreshLivePresentation(){
     updateLiveGitHubPanels();
     for (const node of main.querySelectorAll('[data-live-assignment]')) {
       const developer = snapshot?.developers.find(item => item.id === node.dataset.liveAssignment);
@@ -221,7 +234,6 @@ async function checkLiveAssignments() {
       const developer=snapshot?.developers.find(item=>item.id===node.dataset.roadmapProgress);
       if(developer) node.replaceWith(progressLine(developer));
     }
-  }
 }
 
 function liveAssignmentLine(developer) {
@@ -257,14 +269,14 @@ function updateLiveGitHubPanels() {
 }
 
 function liveGitHubPanel(staleOnly = false) {
-  const control = button('Check public GitHub', () => checkLiveGitHub(true));
-  control.setAttribute('aria-disabled', String(checkingGitHub || !navigator.onLine));
+  const control = button('Check public GitHub', () => checkLiveAssignments());
+  control.setAttribute('aria-disabled', String(checkingAssignments || !navigator.onLine));
   const counts = liveGitHub?.workflowCounts;
   const count = state => String(counts?.[state] ?? 'Unavailable');
   const next = lastGitHubCheck && new Date(Math.max(lastGitHubCheck + liveRefreshInterval, liveGitHub?.retryAt ?? 0)).toISOString();
   const section = panel('Live GitHub activity', [
-    muted('Live developer report target: two minutes. PR and workflow observations alternate at four-minute nominal intervals to bound anonymous quota. Missing rows do not establish inactivity or readiness.'),
-    fields([['Live report feed', liveAssignments?.reports?.state === 'ok' ? time(liveAssignments.reports.observedAt) : 'Unavailable'], ['Enrolled reports in recent window', liveAssignments?.reports?.state === 'ok' ? String(liveAssignments.reports.rows.filter(r=>r.kind==='report').length) : 'Unknown'], ['Live PR feed', liveAssignments?.pulls?.state === 'ok' ? time(liveAssignments.pulls.observedAt) : 'Unavailable'], ['Live workflow feed', liveAssignments?.runs?.state === 'ok' ? time(liveAssignments.runs.observedAt) : 'Unavailable'], ['Rate-limit backoff', liveAssignments?.retryAt > Date.now() ? time(liveAssignments.retryAt) : 'None']]),
+    muted('Live developer report target: two minutes. PR, workflow and branch observations rotate at six-minute nominal intervals. Readiness may lock between fresh observations to remain conservative. Missing rows do not establish inactivity or readiness.'),
+    fields([['Live report feed', freshFeed(liveAssignments?.reports,Date.now(),300000) ? time(liveAssignments.reports.observedAt) : 'Unavailable or expired'], ['Enrolled reports in recent window', liveAssignments?.reports?.state === 'ok' ? String(liveAssignments.reports.rows.filter(r=>r.kind==='report').length) : 'Unknown'], ['Live PR feed', freshFeed(liveAssignments?.pulls,Date.now()) ? time(liveAssignments.pulls.observedAt) : 'Unavailable or expired'], ['Live branch feed', freshFeed(liveAssignments?.refs,Date.now()) ? time(liveAssignments.refs.observedAt) : 'Unavailable or expired'], ['Live workflow feed', freshFeed(liveAssignments?.runs,Date.now()) ? time(liveAssignments.runs.observedAt) : 'Unavailable or expired'], ['Rate-limit backoff', liveAssignments?.retryAt > Date.now() ? time(liveAssignments.retryAt) : 'None']]),
     checkingGitHub ? muted('Checking public GitHub…') : null,
     !navigator.onLine && liveGitHub ? muted('Offline. Showing the last direct check.') : null,
     liveGitHub ? fields([['Observed', time(liveGitHub.observedAt)],
@@ -305,7 +317,7 @@ function setupWorker() {
 }
 
 const developerLink = (developer, label = developer.project, klass) => link(label, '#developers/' + developer.id, klass);
-const displayReports = () => navigator.onLine ? liveReportHistory(snapshot,liveAssignments) : snapshot.reports;
+const displayReports = () => appendReports(navigator.onLine ? liveReportHistory(snapshot,liveAssignments) : snapshot.reports,retainedLiveReports);
 const reportFor = developer => latestFor(displayReports(), developer.assignmentId);
 const statusBadge = developer => {
   let { label, tone } = assignmentStatus(snapshot, developer);
@@ -417,7 +429,7 @@ function readinessLine(developer, report) {
 
 function progressLine(developer) {
   const observation=liveAssignmentObservation(developer,navigator.onLine?liveAssignments:null);
-  const value=roadmapCompletion(displayReports(),developer,observation.head);
+  const value=roadmapCompletion(displayReports(),developer,observation.head,navigator.onLine?liveCheckpoint(developer,liveAssignments):null);
   const block=el('div','hq-progress');
   block.dataset.roadmapProgress=developer.id;
   const label=value.percent===null?'Unknown':value.percent+'%';

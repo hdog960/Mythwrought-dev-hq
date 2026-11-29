@@ -1,6 +1,7 @@
 import { freshState, handoffFrom } from './model.mjs';
 import { liveAssignmentObservation } from './live-github.mjs';
 import { liveReadinessEvidence } from './live-reports.mjs';
+import { freshFeed } from './live-heads.mjs';
 
 export function continuationReadiness({snapshot,developer,report,live,online=true,cached=false,checking=false,consumed=null,now=Date.now()}) {
   const deny = reason => ({ready:false,reason});
@@ -21,9 +22,9 @@ export function continuationReadiness({snapshot,developer,report,live,online=tru
   if (developer.requiredGate?.state!=='clear' || developer.requiredGate?.head!==developer.head) return deny('Current required qualification not clear');
   const observation=liveAssignmentObservation(developer,live,now);
   if (observation.active) return deny('GitHub workflow still active');
-  if (observation.head!==developer.head) return deny('Live exact PR HEAD unavailable or changed');
-  const runAge=now-Date.parse(live?.runs?.observedAt);
-  if (live?.runs?.state!=='ok' || !(runAge>=0 && runAge<=300000)) return deny('Live workflow observations unavailable');
+  if (observation.head!==developer.head) return deny('Live exact assignment HEAD unavailable or changed');
+  // Readiness remains stricter than the six-minute metadata display rotation.
+  if (!freshFeed(live?.runs,now,300000)) return deny('Live workflow observations unavailable');
   // A bounded feed cannot prove absence of unseen work. Positive readiness still
   // depends on the publisher and current required qualification.
   return {ready:true,reason:'Explicit readiness, exact HEAD and current qualification'};

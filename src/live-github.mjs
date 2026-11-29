@@ -52,7 +52,7 @@ export async function readLiveAssignments({ fetcher = fetch, now = Date.now, pre
       const reset = Number(response.headers.get('x-ratelimit-reset')) * 1000;
       const retry = Number(response.headers.get('retry-after')) * 1000;
       if (response.status === 403 || response.status === 429 || (remaining !== null && Number(remaining) <= 4) || retry > 0) {
-        next.retryAt = Math.max(now() + assignmentRefreshInterval, reset, retry > 0 ? now() + retry : 0,
+        next.retryAt = Math.max(now() + assignmentRefreshInterval, Number.isFinite(reset) ? reset : 0, retry > 0 ? now() + retry : 0,
           response.status === 403 || response.status === 429 ? now() + 900000 : 0);
       }
       if (!response.ok) throw Error('HTTP ' + response.status);

@@ -74,7 +74,8 @@ export const fields = {
   checkpoint: optional(link),
   execution: optional(value => contract(value, {
     state: oneOf(EXECUTION_STATES), observedAt: isISO, evidence: link,
-  })),
+    readyToContinue: optional(value => typeof value === 'boolean'),
+  }) && (value.readyToContinue !== true || value.state === 'complete')),
   outcome: oneOf(OUTCOMES), completed: optional(list(value => requiredText(value, 400), 20)),
   milestone: optional(isId), roadmapRevision: optional(isId), roadmap: optional(roadmap), newlyCompleted: optional(list(isId)), quantitative: optional(list(quantity)),
   remaining: optional(list(value => requiredText(value, 400), 20)), estimate: optional(estimate),

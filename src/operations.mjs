@@ -116,7 +116,7 @@ export function assignmentStatus(snapshot, developer, now = Date.now()) {
     if (knownSchedule && developer.scheduleEnabled === false) return status('Paused', 'gold', 'Scheduler configuration when checked');
     if (knownSchedule && developer.scheduleEnabled === true) return status('Scheduled', 'purple', 'Scheduler configuration when checked');
     if (exactReport && latest.nextObjective && latest.blockers?.length === 0 &&
-        !['running', 'queued', 'waiting', 'blocked'].includes(latest.execution?.state) &&
+        latest.execution?.state === 'complete' && latest.execution.readyToContinue === true &&
         ['development', 'qualification'].includes(latest.outcome)) {
       return status('Ready to continue', 'green', 'Exact-commit checkpoint with a reported next objective', latest.source);
     }
@@ -134,7 +134,7 @@ export function developerWork(snapshot, developers = snapshot.developers, now = 
     const current = observed && developer.head === report.commit && developer.reportFeedState !== 'unavailable' &&
       age >= 0 && age <= activeWindow;
     const deferred = developer.deferred || developer.status === 'Deferred per brief';
-    const state = deferred ? 'deferred' : current ? observed.state
+    const state = developer.creatorPaused ? 'paused' : deferred ? 'deferred' : current ? observed.state
       : report?.releaseReadiness === 'fully accepted' && developer.head === report.commit ? 'complete'
       : developer.scheduleEnabled === false ? 'paused'
       : !report && developer.lastSchedulerResult ? 'recorded'

@@ -393,11 +393,11 @@ test('The automatic roster distinguishes recorded configuration from scheduler r
   assert.equal(verified.filter(item => item.lastSchedulerResult?.publicOutput).length, 2);
   const states = developerWork({ developers: automatic, reports: [], health: { sources: {} } });
   assert.equal(states.filter(item => item.state === 'recorded').length, 2);
-  assert.equal(states.filter(item => item.state === 'paused').length, 3);
+  assert.equal(states.filter(item => item.state === 'paused').length, 8);
   assert.equal(states.filter(item => item.state === 'complete').length, 0);
   const waterVisuals = automatic.find(item => item.id === 'water-world');
   assert.equal(nextScheduledRun(waterVisuals, Date.parse('2026-11-27T20:26:00Z')), '2026-11-27T20:30:00.000Z');
   assert.equal(nextScheduledRun(waterVisuals, Date.parse('2026-11-27T20:30:00Z')), '2026-11-27T21:30:00.000Z');
   assert.equal(nextScheduledRun(automatic.find(item => item.id === 'acid-physics')), null);
-  assert.equal(nextScheduledRun(automatic.find(item => item.id === 'builder')), null);
+  assert.equal(nextScheduledRun(automatic.find(item => item.id === 'resources-materials')), null);
 });

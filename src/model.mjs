@@ -96,7 +96,8 @@ export function isSnapshot(data) {
           typeof milestone.effort === 'number' && Number.isFinite(milestone.effort) && milestone.effort > 0 &&
           ['development', 'qualification'].includes(milestone.kind) && typeof milestone.complete === 'boolean')) &&
       nullable(item.execution, value => isRecord(value) && EXECUTION_STATES.includes(value.state) &&
-        isISO(value.observedAt) && sourceLink(value.evidence)) &&
+        isISO(value.observedAt) && sourceLink(value.evidence) &&
+        nullable(value.readyToContinue, flag => typeof flag === 'boolean' && (!flag || value.state === 'complete'))) &&
       nullable(item.newlyCompleted, value => Array.isArray(value) && value.every(isId)) &&
       ['blockers', 'decisions', 'quantitative', 'qualification', 'reusableEvidence'].every(key => nullable(item[key], records))) &&
     data.pulls.every(item => positive(item.number) && isSha(item.head) && text(item.title)) &&

@@ -80,6 +80,7 @@ refresh.append(icon('refresh'));
 refresh.addEventListener('click', () => {
   load(true);
   checkUpdates();
+  void checkLiveAssignments();
 });
 window.addEventListener('hashchange', () => {
   if (location.hash === '#main') return;
@@ -96,7 +97,7 @@ window.addEventListener('offline', () => {
   if (activePath === 'inbox') render();
 });
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) { load(); checkUpdates(); }
+  if (!document.hidden) { load(); checkUpdates(); void checkLiveAssignments(); }
 });
 setInterval(() => { if (!document.hidden) { load(); checkUpdates(); void checkLiveAssignments(); } }, assignmentRefreshInterval);
 
@@ -192,6 +193,7 @@ async function checkLiveAssignments() {
   if (!navigator.onLine || document.hidden || checkingAssignments ||
       Date.now() < Math.max(lastAssignmentCheck + assignmentRefreshInterval, liveAssignments?.retryAt ?? 0)) return;
   checkingAssignments = true;
+  for (const control of main.querySelectorAll('[data-continue-assignment]')) control.disabled = true;
   lastAssignmentCheck = Date.now();
   try { liveAssignments = await readLiveAssignments({ previous: liveAssignments }); }
   finally {
@@ -337,10 +339,10 @@ function accountFilter() {
 
 // Interim conservative gate: positive completion evidence is mandatory.
 function canContinue(developer, report) {
-  if (!developer || developer.creatorPaused || developer.historical || !navigator.onLine || cached ||
+  if (checkingAssignments || !developer || developer.creatorPaused || developer.historical || !navigator.onLine || cached ||
       freshState(snapshot) === 'Stale snapshot' || developer.reportFeedState !== 'ok' ||
-      !developer.head || report?.commit !== developer.head || report.execution?.state !== 'complete' ||
-      !report.nextObjective || !Array.isArray(report.blockers) || report.blockers.length ||
+      !developer.head || report?.commit !== developer.head || report.execution?.state !== 'complete' || report.execution.readyToContinue !== true ||
+      !report.nextObjective || !report.continuation || !Array.isArray(report.blockers) || report.blockers.length ||
       report.releaseReadiness === 'fully accepted' || developer.requiredGate?.state !== 'clear' ||
       developer.requiredGate?.head !== developer.head) return false;
   const age = Date.now() - Date.parse(report.execution.observedAt);
@@ -420,7 +422,7 @@ function teamPanel(category, developers) {
       return row(developerLink(developer, developer.name), [
         developer.project, el('div', 'team-status', statusBadge(developer)), liveAssignmentLine(developer),
         category === 'manual' ? actions(continuationButton(developer, report), openConversation(developer)) : null,
-        category === 'manual' && !continuationFor(developer, report, snapshot) ? muted('Awaiting a verified checkpoint.') : null,
+        category === 'manual' && !canContinue(developer, report) ? muted('Waiting for verified continuation readiness.') : null,
         category === 'automatic' && developer.scheduleObservedAt
           ? scheduleBadge(developer) : null,
         category === 'codex' && report?.milestone ? el('span', '', `Milestone · ${report.milestone}`) : null,

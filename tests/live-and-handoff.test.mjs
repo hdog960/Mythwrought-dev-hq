@@ -59,7 +59,7 @@ test('Direct GitHub checks are anonymous and keep unavailable values distinct fr
 });
 
 test('A release embargo holds authorization while allowing verified development', () => {
-  const developer = { ...registry.find(item => item.id === 'beasts'), head, reportFeedState: 'ok' };
+  const developer = { ...registry.find(item => item.id === 'beasts'), creatorPaused: false, head, reportFeedState: 'ok' };
   const report = {
     assignmentId: developer.assignmentId, commit: head, reportId: 'work', source: developer.source,
     reportedAt: observed, execution: { state: 'running', observedAt: observed, evidence: developer.source },

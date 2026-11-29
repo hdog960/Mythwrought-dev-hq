@@ -38,7 +38,7 @@ Enrolled checkpoint files and creator comments can appear on the dashboard befor
 
 The linked sources cover the public #503 merge checkpoint, numbered session handoffs on the Age of Beasts, Skill and Combat branches, the World Ascension master checkpoint, and the stable checkpoint path on each of the ten Business liquid lanes. The collector finds the highest unambiguous session number inside each enrolled directory at the observed branch HEAD. New patterns or paths can be enrolled after review, and owners can publish structured reports to the existing feeds.
 
-Continue Development composes the observed branch and SHA, ownership, current directives, exact-commit checks and recorded dependencies. A matching public checkpoint enables the action even when the developer has no structured report. The prompt links that checkpoint for the next authorized objective and asks the developer to recheck GitHub before writing.
+Continue Development composes the observed branch and SHA, ownership, current directives, exact-commit checks and recorded dependencies. A matching public checkpoint alone does not enable the action. The interim button requires an authenticated current report explicitly declaring execution.readyToContinue true, with execution.state complete, current exact HEAD, a continuation, no reported blockers, current clear required gate and fresh direct public observations. Missing evidence keeps the action disabled. The prompt links that checkpoint for the next authorized objective and asks the developer to recheck GitHub before writing.
 
 ## Physical iPhone receipt
 
@@ -46,7 +46,7 @@ The creator can record test results using the optional `physicalAcceptance` obje
 
 ## Developer run status
 
-Use the optional `execution` object for the latest verified workflow of the developer or automation itself. Include `state` (queued, running, waiting, blocked, or complete), `observedAt` in UTC, and a public `evidence` link from an allowlisted repository. The observation precedes or matches the report timestamp. HQ groups current reports by state and marks observations older than two hours as unknown for active status. A completed session and project acceptance have distinct fields. Keep CI workflow evidence in the existing GitHub or qualification fields.
+Use the optional `execution` object for the latest verified workflow of the developer or automation itself. Include `state` (queued, running, waiting, blocked, or complete), `observedAt` in UTC, and a public `evidence` link from an allowlisted repository. The observation precedes or matches the report timestamp. HQ groups current reports by state and marks observations older than two hours as unknown for active status. The optional boolean execution.readyToContinue is true only when the developer explicitly reports a finished session and a genuinely actionable next session; it is invalid for any execution state except complete. Publish false or a non-complete state when development starts or is waiting. This is a publisher-attested signal, not direct observation of ChatGPT generation. A completed session and project acceptance have distinct fields. Keep CI workflow evidence in the existing GitHub or qualification fields.
 
 ## Estimate from milestones
 

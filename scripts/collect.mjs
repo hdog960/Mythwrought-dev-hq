@@ -6,6 +6,9 @@ import { collectHandoffs, collectOwnership, readCheckpoint, readCreatorReleaseRe
 import { qualificationInventory, reconcileQualification, requiredChecks } from './qualification.mjs';
 import { branchEvidence } from './branch-evidence.mjs';
 import { collectBrainstorm } from '../src/brainstorm-store.mjs';
+import {publicBoardEnabled} from '../src/brainstorm-ledger.mjs';
+import {createSignedAdmission} from './brainstorm-auth.mjs';
+import {signedEnrollment} from '../config/brainstorm-auth.mjs';
 import { matchProduction, observeProduction } from './publication.mjs';
 import { inspectChangeScope } from './scope.mjs';
 export { publicVersion } from './publication.mjs';
@@ -224,7 +227,10 @@ export async function collect({ previous, state, token, fetcher = fetch, now = n
       item.branch === developer.branch && item.headRepositoryMatches) ?? null;
   }
 
-  const developers = await preserve('registeredBranches', previous?.developers ?? registry.map(publicAssignment), async () => {
+  const developers = await preserve('registeredBranches', registry.map(developer=>{
+    const prior=previous?.developers.find(d=>d.assignmentId===developer.assignmentId&&d.branch===developer.branch&&d.repository===developer.repository);
+    return {...publicAssignment(developer),branchHead:prior?.branchHead??null,branchObservedAt:prior?.branchObservedAt??null};
+  }), async () => {
     const resolved = await Promise.all(registry.map(async developer => {
       const projected = publicAssignment(developer);
       if (!developer.branch) return projected;
@@ -376,10 +382,11 @@ export async function collect({ previous, state, token, fetcher = fetch, now = n
       feedsRead++;
       let incomplete = fetched.limited;
       for (const row of fetched.items) {
+        if(developer.reportCutoff&&(!isISO(row.created_at)||Date.parse(row.created_at)>Date.parse(developer.reportCutoff)))continue;
         const parsed = parseReport(row.body, developer, source, {
           publisher: row.user?.id, createdAt: row.created_at, url: row.html_url,
         });
-        if (!parsed || keys.has(reportKey(parsed))) continue;
+        if (!parsed || (developer.reportCutoff&&Date.parse(parsed.reportedAt)>Date.parse(developer.reportCutoff)) || keys.has(reportKey(parsed))) continue;
         if (!checksLeft) { incomplete = true; break; }
         checksLeft--;
         try {
@@ -414,7 +421,9 @@ export async function collect({ previous, state, token, fetcher = fetch, now = n
     else if (records.some(record => !record.head)) mark('handoffs', 'partial', 'Some receiving regional refs could not be verified');
     return records;
   });
-  const brainstorm=await collectBrainstorm({previous:previous?.brainstorm,pages,observedAt:attemptedAt});
+  const admission=createSignedAdmission(signedEnrollment);
+  // An invalid configured signed enrollment must never downgrade to unsigned v1.
+  const brainstorm=await collectBrainstorm({previous:previous?.brainstorm,pages,observedAt:attemptedAt,admission,enabled:publicBoardEnabled&&(!signedEnrollment.length||Boolean(admission))});
   const snapshot = { schemaVersion: SNAPSHOT_VERSION, generatedAt: attemptedAt, health, brainstorm,
     mainHead: head, developers: developers.map(item => {
       const statuses = feedResults.get(item.assignmentId);

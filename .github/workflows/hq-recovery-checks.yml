@@ -27,7 +27,7 @@ jobs:
       - run: node scripts/verify-root-release.mjs
       - run: node --check src/app.mjs && node --check src/live-github.mjs && node --check scripts/report.mjs && node --test tests/live-command.test.mjs tests/live-and-handoff.test.mjs tests/foundation.test.mjs tests/hq-command-progress.test.mjs tests/live-reports.test.mjs tests/brainstorm.test.mjs
   mobile-webkit:
-    if: github.head_ref == 'dev/hq-personal-completion-20261128'
+    if: github.head_ref == 'dev/hq-personal-completion-20261128' || github.head_ref == 'dev/hq-brainstorm-authentication-20261129'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:

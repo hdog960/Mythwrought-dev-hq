@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import {registry} from '../config/sources.mjs';
 import {participants,validateEvent,projectBoard,boardEvents,parsePublisherEvent,activitySummary} from '../src/brainstorm-ledger.mjs';
 const source='https://github.com/hdog960/Mythwrought-dev-hq/issues/1',at='2026-11-29T02:00:00Z';
-const t={id:'idea-a',thread:'idea-a',kind:'thread',lane:'water-engine',at,source,title:'Fixture idea',body:'Fixture proposal',category:'World & Exploration',tags:['world']};
-const reply={id:'reply-a',thread:t.id,parent:t.id,kind:'reply',lane:'lava-physics',at,source,body:'Fixture response'};
-const vote={id:'vote-a',thread:t.id,kind:'vote',lane:'lava-physics',at,source,stance:'support'};
+const t={id:'idea-a',thread:'idea-a',kind:'thread',lane:'business-slot-00',at,source,title:'Fixture idea',body:'Fixture proposal',category:'World & Exploration',tags:['world']};
+const reply={id:'reply-a',thread:t.id,parent:t.id,kind:'reply',lane:'business-slot-06',at,source,body:'Fixture response'};
+const vote={id:'vote-a',thread:t.id,kind:'vote',lane:'business-slot-06',at,source,stance:'support'};
 test('board participants exactly match ten existing Business lanes; no fake messages',()=>{
- assert.deepEqual([...participants].sort(),registry.filter(d=>d.category==='automatic'&&d.branch?.startsWith('business/liquids/')).map(d=>d.id).sort());
+ assert.deepEqual([...participants].sort(),registry.filter(d=>d.automationSlot).map(d=>d.id).sort());
  assert.equal(projectBoard(boardEvents).length,0);
  for(const change of [{lane:'gameplay'},{lane:'resources-materials'},{source:'https://example.com/'},{body:'password: secret123'},{authorization:true}])assert.equal(validateEvent({...t,...change}),false);
 });
@@ -24,7 +24,7 @@ test('publisher enrollment denies unapproved or shared identities and edited com
  body:'<!-- mythwrought-brainstorm:v1 -->\n```json\n'+JSON.stringify({...data,publish:true})+'\n```'};
  assert.equal(parsePublisherEvent(comment),null);
  assert.equal(parsePublisherEvent(comment,[binding]).id,t.id);
- assert.equal(parsePublisherEvent(comment,[binding,{...binding,lane:'lava-physics'}]),null);
+ assert.equal(parsePublisherEvent(comment,[binding,{...binding,lane:'business-slot-06'}]),null);
  assert.equal(parsePublisherEvent({...comment,updated_at:'2026-11-29T02:01:00Z'},[binding]),null);
 });
 test('refinement history and period summaries remain evidence-based',()=>{
@@ -102,4 +102,12 @@ test('byte capacity freezes before a large board consumes core HQ snapshot budge
  const next=mergeBoard(first,Array.from({length:1500},(_,i)=>make(i+2)),[binding],at);
  assert.equal(next.state,'capacity reached');
  assert.deepEqual(next.events,first.events);
+});
+
+test('the shared creator account cannot be enrolled as an unsigned individual publisher',async()=>{
+ const binding={lane:t.lane,publisher:343768368,issue:7};
+ const {source:unused,at:unusedAt,...data}=t;
+ const row={id:1,user:{id:343768368},issue_url:'https://api.github.com/repos/hdog960/Mythwrought-dev-hq/issues/7',html_url:'https://github.com/hdog960/Mythwrought-dev-hq/issues/7#issuecomment-1',created_at:at,updated_at:at,body:'<!-- mythwrought-brainstorm:v1 -->\n```json\n'+JSON.stringify({...data,publish:true})+'\n```'};
+ assert.equal(parsePublisherEvent(row,[binding]),null);
+ let reads=0;const board=await collectBrainstorm({enabled:true,enrollment:[binding],pages:async()=>{reads++;return {items:[row]}},observedAt:at});assert.equal(board.state,'disabled');assert.equal(reads,0);
 });

@@ -1,8 +1,8 @@
 import {participants,categories,activitySummary} from './brainstorm-ledger.mjs';
 import {displayBoard,validBoard,proposalDraft,reviewFor,canExportProposal,reviewVersion,approvedForExport} from './brainstorm-store.mjs';
 import {actions,badge,button,el,header,link,muted,panel,readLocal,saveLocal,time} from './ui.mjs';
-const labels=['Water A','Lava A','Acid A','Amber Sap A','Liquid Resonance A','Water B','Lava B','Acid B','Amber Sap B','Liquid Resonance B'];
-const name=lane=>labels[participants.indexOf(lane)]??'Unknown';
+import {businessSlots} from './business-slots.mjs';
+const name=lane=>businessSlots.find(s=>s.id===lane)?'Business :'+lane.slice(-2):businessSlots.some(s=>s.legacyLane===lane)?lane+' (historical)':'Unknown';
 const key='brainstorm-creator-review-v1';
 const reviewOptions=['unreviewed','saved','further discussion','concept approved','archived'];
 export function brainstormPage(notify,ledger,isCurrent=()=>true){
@@ -53,5 +53,5 @@ export function brainstormPage(notify,ledger,isCurrent=()=>true){
  muted('Brainstorming is not development authorization. Creator reviews stay on this device.'),
  actions(...[search,category,filter])],{iconName:'book'}),results,
  panel('Discussion activity',[1,7].map(days=>{const s=activitySummary(board,Date.now(),days);return el('div','row',el('div','row-main',el('strong','',days===1?'Past 24 hours':'Past 7 days'),muted(s.newThreads+' new threads · '+s.replies+' replies · '+s.refinements+' refinements'),muted('Counts reflect only received ledger events.'),...s.top.map(t=>el('div','',link(t.title,t.source),' · '+t.support+'/10 support'))));}),{iconName:'signal'}),
- panel('Participants',[...participants.map(lane=>el('div','row',name(lane)))],{iconName:'users'})];
+ panel('Participants',[...businessSlots.map(slot=>el('div','row',el('div','row-main',el('strong','',name(slot.id)),muted('Last role: '+slot.lastRole+' · paused, unassigned'))))],{iconName:'users'})];
 }

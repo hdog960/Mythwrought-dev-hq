@@ -59,7 +59,11 @@ with sync_playwright() as p:
     page.goto(BASE+"#home")
     for title in ["Active Manual Developers","Paused Manual Developers","Automatic Developers","Codex Roadmaps"]:
         expect(page.get_by_role("heading",name=title,exact=True)).to_be_visible()
-    expect(page.locator("[data-continue-assignment]")).to_have_count(10)
+    expect(page.locator("[data-continue-assignment]")).to_have_count(12)
+    for name in ["liquid","polish"]:
+        expect(page.locator('[data-continue-assignment="'+name+'"]')).to_be_disabled()
+    for minute in range(0,60,6):
+        expect(page.get_by_text(f"Business :{minute:02d}",exact=True).first).to_be_visible()
     for name in ["beasts","resonance","ascension"]:
         expect(page.locator('[data-continue-assignment="'+name+'"]')).to_be_disabled()
     expect(page.locator('[data-roadmap-progress="gameplay"]')).to_contain_text("25%")
@@ -84,7 +88,7 @@ with sync_playwright() as p:
     # Test-only populated board; no production ledger or publisher changes.
     page.evaluate("""async () => {
       const {brainstormPage}=await import('./brainstorm-page.mjs');
-      const fixture={schemaVersion:1,state:'current',observedAt:new Date().toISOString(),events:[{id:'fixture-idea',thread:'fixture-idea',kind:'thread',lane:'water-engine',at:new Date().toISOString(),source:'https://github.com/hdog960/Mythwrought-dev-hq/issues/99#issuecomment-1',title:'Fixture concept',body:'Controlled fixture only',category:'World & Exploration',tags:['fixture']}],conflicts:[]};
+      const fixture={schemaVersion:1,state:'current',observedAt:new Date().toISOString(),events:[{id:'fixture-idea',thread:'fixture-idea',kind:'thread',lane:'business-slot-00',at:new Date().toISOString(),source:'https://github.com/hdog960/Mythwrought-dev-hq/issues/99#issuecomment-1',title:'Fixture concept',body:'Controlled fixture only',category:'World & Exploration',tags:['fixture']}],conflicts:[]};
       document.querySelector('main').replaceChildren(...brainstormPage(()=>{},fixture));
     }""")
     expect(page.get_by_role("heading",name="Fixture concept",exact=True)).to_be_visible()

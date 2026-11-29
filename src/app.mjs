@@ -107,7 +107,7 @@ window.addEventListener('offline', () => {
   renderStatus();
   updateLiveGitHubPanels();
   for (const control of main.querySelectorAll('[data-continue-assignment]')) control.disabled = true;
-  if (activePath === 'inbox') render();
+  if (activePath === 'inbox' || activePath === 'more/brainstorm') render();
 });
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) { load(); checkUpdates(); void checkLiveAssignments(); }
@@ -1089,7 +1089,10 @@ function render(navigate = false) {
       blockersPanel(snapshot, scopedAssignments(), true)] };
   if (route === 'more' && sub === 'ideas') content = ideasPage(notify);
   else if (route === 'more' && sub === 'notes') content = creatorNotesPage({ notify, copy });
-  else if (route === 'more' && sub === 'brainstorm') content = brainstormPage(notify,snapshot?.brainstorm);
+  else if (route === 'more' && sub === 'brainstorm') {
+    const ledger=snapshot?.brainstorm;
+    content=brainstormPage(notify,ledger,()=>navigator.onLine&&!cached&&freshState(snapshot)!=='Stale snapshot'&&snapshot?.brainstorm===ledger);
+  }
   else if (route === 'more' && !sub) content = moreIndex();
   else if (!snapshot) content = [header('Development evidence unavailable', 'Load the published snapshot to view developer assignments and progress.'),
     panel('Snapshot status', [muted(loadError ? 'No validated snapshot is available on this device.' : 'Loading the latest published snapshot.'),

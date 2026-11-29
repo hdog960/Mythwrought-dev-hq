@@ -1,6 +1,9 @@
 import {isId,isISO,isRecord} from './model.mjs';
 import {participants,validateEvent,parsePublisherEvent,approvedEnrollment,publicBoardEnabled,projectBoard} from './brainstorm-ledger.mjs';
 const max=5000;
+// Reserve half of the existing 8 MB public snapshot limit for core HQ evidence.
+const boardByteLimit=4_000_000;
+const byteLength=value=>new TextEncoder().encode(JSON.stringify(value)).byteLength;
 const keys=Object.keys;
 export const emptyBoard=(state='disabled',observedAt=null)=>({schemaVersion:1,state,observedAt,events:[],conflicts:[]});
 const allowedState=['disabled','current','partial','unavailable','capacity reached','enrollment changed'];
@@ -42,12 +45,13 @@ export function mergeBoard(previous,rows,enrollment,observedAt,state='current'){
   byId.set(next.id,next);bySource.set(next.source,next.id);
  }
  const events=[...byId.values()].filter(e=>!conflicts.has(e.id)).sort((a,b)=>Date.parse(a.at)-Date.parse(b.at)||a.id.localeCompare(b.id));
- if(events.length>max||conflicts.size>max){
+ const candidate={schemaVersion:1,state,observedAt,events,conflicts:[...conflicts].sort(),binding};
+ if(events.length>max||conflicts.size>max||byteLength(candidate)>boardByteLimit){
   // Do not silently truncate or erase accepted history. Fail closed until
   // a creator-approved archive boundary can be established.
   return {...prior,binding,state:'capacity reached',observedAt};
  }
- return {schemaVersion:1,state,observedAt,events,conflicts:[...conflicts].sort(),binding};
+ return candidate;
 }
 export function displayBoard(value){
  return validBoard(value)?projectBoard(value.events):[];
@@ -78,4 +82,22 @@ export function reviewFor(reviews,thread){
  const record=Object.hasOwn(reviews??{},thread.id)?reviews[thread.id]:null;
  return record?.source===thread.source&&['unreviewed','saved','further discussion','concept approved','archived'].includes(record.state)?record.state:'unreviewed';
 }
-export function canExportProposal(board){return validBoard(board)&&board.state==='current';}
+export function canExportProposal(board,now=Date.now()){
+ const age=now-Date.parse(board?.observedAt);
+ return validBoard(board)&&board.state==='current'&&age>=0&&age<=30*60_000;
+}
+// Source validation is separate from the authorization to publish. A stale or
+// tampered local snapshot cannot accidentally export a populated disabled board.
+export function publicBoardSafe(board,enabled=publicBoardEnabled){
+ if(board==null)return true; // backwards-compatible snapshots
+ if(!validBoard(board)||byteLength(board)>boardByteLimit)return false;
+ if(!enabled)return board.state==='disabled'&&!board.events.length&&!board.conflicts.length&&board.binding===undefined;
+ return board.events.every(e=>/^https:\/\/github\.com\/hdog960\/Mythwrought-dev-hq\/issues\/[1-9]\d*#issuecomment-[1-9]\d*$/.test(e.source));
+}
+// Re-approval is required after a refinement changes what would be exported.
+export function reviewVersion(thread){
+ return JSON.stringify([thread.id,thread.source,thread.title,thread.body,thread.category,thread.replies.filter(r=>r.kind==='refinement').map(r=>[r.id,r.source,r.body])]);
+}
+export function approvedForExport(reviews,thread){
+ return reviewFor(reviews,thread)==='concept approved'&&reviews[thread.id]?.version===reviewVersion(thread);
+}

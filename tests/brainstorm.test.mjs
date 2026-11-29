@@ -77,3 +77,29 @@ test('capacity and publisher reassignment freeze history rather than reset or re
  assert.equal(reviewFor({[thread.id]:{state:'concept approved',source:thread.source}},thread),'concept approved');
  assert.equal(reviewFor({[thread.id]:{state:'concept approved',source:thread.source+'x'}},thread),'unreviewed');
 });
+
+import {publicBoardSafe,reviewVersion,approvedForExport} from '../src/brainstorm-store.mjs';
+test('public build fails closed when board publishing is disabled; export requires current time and exact reviewed refinements',()=>{
+ const threadEvent={...t,source:source+'#issuecomment-1'};
+ const r={...reply,source:source+'#issuecomment-2',kind:'refinement'};
+ const ledger={schemaVersion:1,state:'current',observedAt:at,events:[threadEvent],conflicts:[]};
+ assert.equal(publicBoardSafe(ledger),false);
+ assert.equal(publicBoardSafe(ledger,true),true);
+ assert.equal(publicBoardSafe({schemaVersion:1,state:'disabled',observedAt:null,events:[],conflicts:[]}),true);
+ assert.equal(canExportProposal(ledger,Date.parse(at)),true);
+ assert.equal(canExportProposal(ledger,Date.parse(at)+1800001),false);
+ assert.equal(canExportProposal(ledger,Date.parse(at)-1),false);
+ const thread=displayBoard(ledger)[0];
+ const reviews={[thread.id]:{state:'concept approved',source:thread.source,version:reviewVersion(thread)}};
+ assert.equal(approvedForExport(reviews,thread),true);
+ assert.equal(approvedForExport(reviews,projectBoard([threadEvent,r])[0]),false);
+});
+test('byte capacity freezes before a large board consumes core HQ snapshot budget',()=>{
+ const binding={lane:t.lane,publisher:123,issue:99};
+ const {source:unused,at:unusedAt,...data}=t;
+ const make=n=>({id:n,user:{id:123},issue_url:'https://api.github.com/repos/hdog960/Mythwrought-dev-hq/issues/99',html_url:'https://github.com/hdog960/Mythwrought-dev-hq/issues/99#issuecomment-'+n,created_at:at,updated_at:at,body:'<!-- mythwrought-brainstorm:v1 -->\n```json\n'+JSON.stringify({...data,id:'idea-'+n,thread:'idea-'+n,body:'x'.repeat(3000),publish:true})+'\n```'});
+ const first=mergeBoard(null,[make(1)],[binding],at);
+ const next=mergeBoard(first,Array.from({length:1500},(_,i)=>make(i+2)),[binding],at);
+ assert.equal(next.state,'capacity reached');
+ assert.deepEqual(next.events,first.events);
+});

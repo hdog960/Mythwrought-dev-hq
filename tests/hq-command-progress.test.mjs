@@ -20,6 +20,7 @@ test('roadmap measures actual milestone effort and does not fabricate an unknown
  assert.equal(roadmapCompletion([r],dev,'b'.repeat(40)).historical,true);
  const magic={assignmentId:'magic-v1',head:'c6a8b51ce297926fda1aa7b84e51bd3959457597'};
  assert.equal(roadmapCompletion([],magic).percent,0);
- assert.equal(roadmapCompletion([],magic).historical,false);
+ assert.equal(roadmapCompletion([],magic).historical,true);
+ assert.equal(roadmapCompletion([],magic,magic.head).historical,false);
  assert.equal(roadmapCompletion([],magic,'b'.repeat(40)).historical,true);
 });

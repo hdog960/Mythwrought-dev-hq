@@ -3,11 +3,13 @@ import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { isSnapshot } from '../src/model.mjs';
+import { publicBoardSafe } from '../src/brainstorm-store.mjs';
 
 const output = 'dist';
 const state = process.env.HQ_STATE_DIR || '.local';
 const hash = createHash('sha256');
-const head = process.env.GITHUB_SHA ?? execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+// Record the actual checked-out source, not GitHub's PR merge-context SHA.
+const head = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 await rm(output, { recursive: true, force: true });
 await cp('src', output, { recursive: true, filter: path => !path.endsWith('sw-template.js') });
 const shell = await filesBelow(output);
@@ -22,7 +24,8 @@ await writeFile(join(output, 'version.json'), JSON.stringify({ version, head }))
 await writeFile(join(output, '.nojekyll'), '');
 try {
   const raw = await readFile(join(state, 'snapshot.json'), 'utf8');
-  if (Buffer.byteLength(raw) > 8_000_000 || !isSnapshot(JSON.parse(raw))) throw new Error('Invalid public snapshot');
+  const snapshot=JSON.parse(raw);
+  if (Buffer.byteLength(raw) > 8_000_000 || !isSnapshot(snapshot) || !publicBoardSafe(snapshot.brainstorm)) throw new Error('Invalid or unauthorized public snapshot');
   await mkdir(join(output, 'data'));
   await writeFile(join(output, 'data/snapshot.json'), raw);
 } catch (error) {

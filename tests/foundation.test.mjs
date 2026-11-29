@@ -277,6 +277,8 @@ test('Developer state needs timely direct execution, an exact-commit checkpoint 
   const report = parseReport(markdown({ nextObjective: 'Integrate update', blockers: [] }), developer, source, comment);
   const snapshot = { developers: [first], reports: [report], pulls: [], directives: [], dependencies: [], checks: [],
     health: { lastAttempt: instant, lastSuccess: instant, sources: {} } };
+  assert.equal(assignmentStatus(snapshot, first, now).label, 'Status unknown');
+  report.execution = {state:'complete',observedAt:instant,evidence:url,readyToContinue:true};
   assert.equal(assignmentStatus(snapshot, first, now).label, 'Ready to continue');
   snapshot.dependencies.push({ id: 'requires-build', assignment: first.assignmentId, state: 'required', scope: 'Shared build', source: url });
   report.dependencyIds = ['requires-build'];
@@ -393,11 +395,11 @@ test('The automatic roster distinguishes recorded configuration from scheduler r
   assert.equal(verified.filter(item => item.lastSchedulerResult?.publicOutput).length, 2);
   const states = developerWork({ developers: automatic, reports: [], health: { sources: {} } });
   assert.equal(states.filter(item => item.state === 'recorded').length, 2);
-  assert.equal(states.filter(item => item.state === 'paused').length, 3);
+  assert.equal(states.filter(item => item.state === 'paused').length, 8);
   assert.equal(states.filter(item => item.state === 'complete').length, 0);
   const waterVisuals = automatic.find(item => item.id === 'water-world');
   assert.equal(nextScheduledRun(waterVisuals, Date.parse('2026-11-27T20:26:00Z')), '2026-11-27T20:30:00.000Z');
   assert.equal(nextScheduledRun(waterVisuals, Date.parse('2026-11-27T20:30:00Z')), '2026-11-27T21:30:00.000Z');
   assert.equal(nextScheduledRun(automatic.find(item => item.id === 'acid-physics')), null);
-  assert.equal(nextScheduledRun(automatic.find(item => item.id === 'builder')), null);
+  assert.equal(nextScheduledRun(automatic.find(item => item.id === 'resources-materials')), null);
 });

@@ -100,43 +100,91 @@ const ownerReport = (repository, number) => ({ repository, number, publishers: [
 const checkpointComment = (comment, commit) => ({ comment, commit });
 export const registry = [
   assignment('unified', 'manual', 'Three-in-One Developer', 'Creative, Navigation & Performance', {
-    authority: 'Public developer toolkit and creator PR', status: 'Release hold', priority: 1,
+    authority: 'Public developer toolkit and creator PR', status: 'Released historical assignment', historical: true, priority: 1,
     branch: 'dev/unified-creative-navigation-performance-20261126', pr: 503, source: git(game, '/pull/503'),
     checkpointSource: checkpointComment(7231771302, 'a491202726f245cb62a7f9688c1d9528b4432a91'),
     reportSources: [ownerReport(game, 503)],
   }),
   assignment('beasts', 'manual', 'Mob Developer', 'Age of Beasts', {
-    authority: 'Public developer toolkit and creator PR', status: 'Merge embargo', releaseHold: true,
+    authority: 'Public developer toolkit and creator PR', status: 'Creator pause — integration hold', creatorPaused: true, releaseHold: true,
     branch: 'dev/age-of-beasts-ab0-ab1-20261126', pr: 502, source: git(game, '/pull/502'),
     checkpointSource: { directory: 'docs/age-of-beasts', pattern: /^AB\d+(?:_[A-Z0-9]+)*_SESSION_(\d+)\.md$/ },
     reportSources: [ownerReport(game, 502)],
   }),
-  assignment('cave', 'manual', 'Cave Developer', 'Living Underworld', { status: 'Deferred per brief' }),
-  assignment('enchanted', 'manual', 'Enchanted Forest Developer', 'Enchanted Wilds', { status: 'Deferred per brief' }),
-  assignment('mountain', 'manual', 'Mountain Developer', 'Shattered Peaks', { status: 'Deferred per brief' }),
-  assignment('desert', 'manual', 'Desert Developer', 'Forgotten Sands', { status: 'Deferred per brief' }),
-  assignment('snow', 'manual', 'Snow Developer', 'Frostbound Expanse', { status: 'Deferred per brief' }),
+  assignment('cave', 'manual', 'Cave Developer', 'Living Underworld', { status: 'Deferred per brief', historical: true }),
+  assignment('enchanted', 'manual', 'Enchanted Forest Developer', 'Enchanted Wilds', { status: 'Deferred per brief', historical: true }),
+  assignment('mountain', 'manual', 'Mountain Developer', 'Shattered Peaks', { status: 'Deferred per brief', historical: true }),
+  assignment('desert', 'manual', 'Desert Developer', 'Forgotten Sands', { status: 'Deferred per brief', historical: true }),
+  assignment('snow', 'manual', 'Snow Developer', 'Frostbound Expanse', { status: 'Deferred per brief', historical: true }),
   assignment('skills', 'manual', 'Skill Developer', 'Path of Mastery', {
-    authority: 'Creator assignment #512', branch: 'dev/path-of-mastery-pm0-pm2-20261127', pr: 515,
+    authority: 'Creator assignment #512', historical: true, branch: 'dev/path-of-mastery-pm0-pm2-20261127', pr: 515,
     source: git(game, '/issues/512'), ownershipSource: skillOwnership,
     scopePaths: /^(?:src\/path-of-mastery\/|docs\/path-of-mastery\/|tests\/path-of-mastery[^/]*\.test\.mjs$)/,
     checkpointSource: { directory: 'docs/path-of-mastery', pattern: /^SESSION_(\d+)\.md$/ },
     reportSources: [ownerReport(game, 515)],
   }),
   assignment('combat', 'manual', 'Combat Developer', 'Age of Valor', {
-    authority: 'Creator assignment #513', branch: 'dev/age-of-valor-av0-av1-20261127', pr: 514,
+    authority: 'Creator assignment #513', historical: true, branch: 'dev/age-of-valor-av0-av1-20261127', pr: 514,
     source: git(game, '/issues/513'), ownershipSource: combatOwnership,
     scopePaths: /^(?:src\/age-of-valor\/|docs\/age-of-valor\/|tests\/age-of-valor[^/]*\.test\.mjs$)/,
     checkpointSource: { directory: 'docs/age-of-valor', pattern: /^AV\d+(?:_AV\d+)?_SESSION_(\d+)\.md$/ },
     reportSources: [ownerReport(game, 514)],
   }),
-  assignment('builder', 'automatic', 'Master Builder A–D', 'Standalone building blueprints', {
-    authority: 'Public creator issue', minute: 0, source: git(game, '/issues/507'),
+  assignment('builder', 'manual', 'MASTER BUILDER DEV', 'Standalone building blueprints', {
+    assignmentId: 'builder-manual-v1', authority: 'Creator issue #507 and verified isolated branch', branch: 'dev/master-building-catalog-20261128', source: git(game, '/issues/507'), reportSources: [ownerReport(game, 507)],
   }),
-  assignment('movement', 'automatic', 'Player Movement', 'Player movement', { minute: 12 }),
-  assignment('generators', 'automatic', 'Resonance Generators', 'Resonance generators', { minute: 24 }),
-  assignment('networks', 'automatic', 'Resonance Networks', 'Resonance networks', { minute: 36 }),
-  assignment('machinery', 'automatic', 'Resonance Machinery', 'Resonance machinery', { minute: 48 }),
+  assignment('dungeon', 'manual', 'DUNGEON DEV', 'The Forgotten Depths', {
+    authority: 'Verified public PR #520 and creator assignment #519', branch: 'dev/forgotten-depths-fd0-fd1-20261128', pr: 520, source: git(game, '/pull/520'),
+    status: 'Execution unverified',
+    checkpointSource: { directory: 'docs/forgotten-depths', pattern: /^SESSION_(\d+)\.md$/ },
+    reportSources: [ownerReport(game, 520), ownerReport(game, 519)],
+  }),
+  assignment('gameplay', 'manual', 'GAMEPLAY DEV', 'Age of Integration', {
+    authority: 'Verified public PR #543 and creator assignment #538', branch: 'dev/age-of-integration-20261128', pr: 543, source: git(game, '/pull/543'),
+    status: 'Execution unverified',
+    checkpointSource: { directory: 'docs/age-of-integration', pattern: /^SESSION_(\d+)\.md$/ },
+    reportSources: [ownerReport(game, 543), ownerReport(game, 538)],
+  }),
+  assignment('survival', 'manual', 'SURVIVAL DEV', 'Age of Endurance', {
+    authority: 'Verified public PR #545 and creator assignment #539', branch: 'dev/age-of-endurance-20261128', pr: 545, source: git(game, '/pull/545'),
+    status: 'Execution unverified',
+    checkpointSource: { directory: 'docs/age-of-endurance', pattern: /^SESSION_(\d+)\.md$/ },
+    reportSources: [ownerReport(game, 545), ownerReport(game, 539)],
+  }),
+  assignment('gathering', 'manual', 'GATHERING DEV', 'Age of Harvest', {
+    authority: 'Verified public PR #547 and creator assignment #540', branch: 'dev/age-of-harvest-20261128', pr: 547, source: git(game, '/pull/547'),
+    status: 'Execution unverified',
+    checkpointSource: { directory: 'docs/age-of-harvest', pattern: /^SESSION_(\d+)\.md$/ },
+    reportSources: [ownerReport(game, 547), ownerReport(game, 540)],
+  }),
+  assignment('magic', 'manual', 'MAGIC DEV', 'Age of Arcana', {
+    authority: 'Verified public PR #546 and creator assignment #541', branch: 'dev/age-of-arcana-20261128', pr: 546, source: git(game, '/pull/546'),
+    status: 'Execution unverified',
+    checkpointSource: { directory: 'docs/age-of-arcana', pattern: /^SESSION_(\d+)\.md$/ },
+    reportSources: [ownerReport(game, 546), ownerReport(game, 541)],
+  }),
+  assignment('wildlife', 'manual', 'WILDLIFE DEV', 'Age of the Hunt', {
+    authority: 'Verified public PR #544 and creator assignment #542', branch: 'dev/age-of-the-hunt-20261128', pr: 544, source: git(game, '/pull/544'),
+    status: 'Execution unverified',
+    checkpointSource: { directory: 'docs/age-of-the-hunt', pattern: /^SESSION_(\d+)\.md$/ },
+    reportSources: [ownerReport(game, 544), ownerReport(game, 542)],
+  }),
+  assignment('resonance', 'manual', 'RESONANCE DEV', 'Resonance', {
+    authority: 'Verified public PR #533', branch: 'dev/resonance-unified-completion-20261128', pr: 533, source: git(game, '/pull/533'),
+    creatorPaused: true, status: 'Creator pause — integration hold',
+    reportSources: [ownerReport(game, 533), ownerReport(game, 532)],
+  }),
+  assignment('ascension', 'manual', 'COMBAT/SKILL DEV', 'Age of Ascension', {
+    authority: 'Verified public PR #537 and creator assignment #536', branch: 'dev/age-of-ascension-20261128', pr: 537, source: git(game, '/pull/537'),
+    creatorPaused: true, status: 'Creator pause — integration hold',
+    checkpointSource: { directory: 'docs/age-of-ascension', pattern: /^SESSION_(\d+)\.md$/ },
+    reportSources: [ownerReport(game, 537), ownerReport(game, 536)],
+  }),
+  assignment('resources-materials', 'automatic', 'Resources & Materials', 'Resources & Materials', { authority: 'Personal scheduler configuration observed 2026-11-28; disabled one-time entry', minute: 3, timezone: 'America/Chicago', scheduleEnabled: false, scheduleKind: 'one-time', lastSchedulerInvocation: '2026-11-28T21:02:18.103Z', branch: 'dev/personal/artifice-rm-20261128', source: git(game, '/issues/522'), reportSources: [ownerReport(game, 522)], status: 'Scheduler disabled when observed' }),
+  assignment('weapons-armor', 'automatic', 'Weapons & Armor', 'Weapons & Armor', { authority: 'Personal scheduler configuration observed 2026-11-28; disabled one-time entry', minute: 15, timezone: 'America/Chicago', scheduleEnabled: false, scheduleKind: 'one-time', lastSchedulerInvocation: '2026-11-28T21:13:33.546Z', branch: 'dev/personal/artifice-wa-20261128', source: git(game, '/issues/523'), reportSources: [ownerReport(game, 523)], status: 'Scheduler disabled when observed' }),
+  assignment('crafting-production', 'automatic', 'Crafting & Production', 'Crafting & Production', { authority: 'Personal scheduler configuration observed 2026-11-28; disabled one-time entry', minute: 27, timezone: 'America/Chicago', scheduleEnabled: false, scheduleKind: 'one-time', lastSchedulerInvocation: '2026-11-28T21:27:42.185Z', branch: 'dev/personal/artifice-cp-20261128', source: git(game, '/issues/524'), reportSources: [ownerReport(game, 524)], status: 'Scheduler disabled when observed' }),
+  assignment('loot-rewards', 'automatic', 'Loot & Rewards', 'Loot & Rewards', { authority: 'Personal scheduler configuration observed 2026-11-28; disabled one-time entry', minute: 39, timezone: 'America/Chicago', scheduleEnabled: false, scheduleKind: 'one-time', lastSchedulerInvocation: '2026-11-28T21:37:00.607Z', branch: 'dev/personal/artifice-lr-20261128', source: git(game, '/issues/525'), reportSources: [ownerReport(game, 525)], status: 'Scheduler disabled when observed' }),
+  assignment('tools-consumables', 'automatic', 'Tools & Consumables', 'Tools & Consumables', { authority: 'Personal scheduler configuration observed 2026-11-28; disabled one-time entry', minute: 51, timezone: 'America/Chicago', scheduleEnabled: false, scheduleKind: 'one-time', lastSchedulerInvocation: '2026-11-28T21:47:31.593Z', branch: 'dev/personal/artifice-tc-20261128', source: git(game, '/issues/526'), reportSources: [ownerReport(game, 526)], status: 'Scheduler disabled when observed' }),
   ...connectedFluidSchedules.map(([id, name, project, minute, scheduleEnabled]) => {
     const [completedAt, needsCreatorAction, commit] = connectedFluidResults[id] ?? [];
     const branch = liquidBranches[id];
@@ -146,6 +194,7 @@ export const registry = [
       authority: 'Creator ownership record #511', source: git(game, '/issues/511'), branch: `business/liquids/${branch}`,
       ownershipSource: { ...liquidOwnership, owner: name.split(' — ')[0], exclusiveScopes },
       checkpointSource: { path: `docs/liquids/checkpoints/${branch}.md` },
+      reportSources: [ownerReport(game, 511)],
       minute, timezone: 'America/Chicago', scheduleEnabled, scheduleObservedAt: connectedScheduleObservedAt,
       scheduleStartsAt: `2026-11-27T20:${String(minute).padStart(2, '0')}:00Z`,
       lastSchedulerResult: completedAt ? { completedAt, needsCreatorAction, observedAt: connectedRunObservedAt,
@@ -153,7 +202,7 @@ export const registry = [
     });
   }),
   assignment('floating', 'codex', 'Floating Islands', 'High-altitude terrain', {
-    authority: 'Project named in creator issue and HQ brief', source: git(game, '/issues/498'),
+    authority: 'Creator named roadmap; verified corrective Codex branch, execution unverified', branch: 'dev/codex/veilreach-corrective', source: git(game, '/tree/dev/codex/veilreach-corrective'),
   }),
   assignment('world-ascension', 'codex', 'World Ascension Developer', 'World Ascension', {
     authority: 'Creator-approved regional handoff #510', branch: 'dev/business/world-ascension-20261127',
@@ -162,7 +211,7 @@ export const registry = [
     reportSources: [ownerReport(game, 510)],
   }),
   assignment('hq', 'codex', 'Development HQ', 'Mythwrought development management', {
-    repository: hq, authority: 'Creator commission and HQ release checkpoint', branch: 'main',
+    repository: hq, historical: true, authority: 'Historical Codex HQ assignment', branch: 'main',
     source: git(hq, '/pull/1'),
     reportSources: [ownerReport(hq, 1)],
   }),

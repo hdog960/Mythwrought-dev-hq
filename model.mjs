@@ -53,7 +53,8 @@ export function isSnapshot(data) {
   const text = value => typeof value === 'string';
   const positive = value => Number.isSafeInteger(value) && value > 0;
   const records = value => Array.isArray(value) && value.every(isRecord);
-  return nullable(data.mainHead, isSha) && nullable(data.health.lastAttempt, isISO) &&
+  return nullable(data.brainstorm, value=>isRecord(value)&&value.schemaVersion===1&&['disabled','current','partial','unavailable','capacity reached','enrollment changed'].includes(value.state)&&nullable(value.observedAt,isISO)&&Array.isArray(value.events)&&value.events.length<=5000&&Array.isArray(value.conflicts)&&value.conflicts.length<=5000&&value.conflicts.every(isId))&&
+    nullable(data.mainHead, isSha) && nullable(data.health.lastAttempt, isISO) &&
     nullable(data.health.lastSuccess, isISO) && nullable(data.health.nextExpected, isISO) &&
     nullable(data.schedule, value => isRecord(value) && Object.hasOwn(value, 'latest') &&
       [value.latest, value.lastCompleted].every(run => nullable(run, item => isRecord(item) &&
@@ -68,6 +69,9 @@ export function isSnapshot(data) {
         nullable(value.preserved, preserved => typeof preserved === 'boolean')) &&
       nullable(item.review, value => isRecord(value) && isSha(value.head) && sourceLink(value.source) &&
         (value.requested === null || (Number.isSafeInteger(value.requested) && value.requested >= 0))) &&
+      nullable(item.branchQualification, value=>isRecord(value)&&isSha(value.head)&&isISO(value.observedAt)&&sourceLink(value.source)&&
+        ['failure observed','pending observed','coverage unavailable','no checks observed','results observed; creator gate unverified'].includes(value.state)&&
+        [value.checkCount,value.statusCount].every(n=>Number.isSafeInteger(n)&&n>=0))&&
       nullable(item.requiredGate, value => isRecord(value) && isSha(value.head) &&
         ['failed', 'pending', 'clear', 'unavailable'].includes(value.state) && sourceLink(value.source)) &&
       nullable(item.changeScope, value => isRecord(value) && isSha(value.head) && isSha(value.base) && sourceLink(value.source) &&
@@ -96,7 +100,8 @@ export function isSnapshot(data) {
           typeof milestone.effort === 'number' && Number.isFinite(milestone.effort) && milestone.effort > 0 &&
           ['development', 'qualification'].includes(milestone.kind) && typeof milestone.complete === 'boolean')) &&
       nullable(item.execution, value => isRecord(value) && EXECUTION_STATES.includes(value.state) &&
-        isISO(value.observedAt) && sourceLink(value.evidence)) &&
+        isISO(value.observedAt) && sourceLink(value.evidence) &&
+        nullable(value.readyToContinue, flag => typeof flag === 'boolean' && (!flag || value.state === 'complete'))) &&
       nullable(item.newlyCompleted, value => Array.isArray(value) && value.every(isId)) &&
       ['blockers', 'decisions', 'quantitative', 'qualification', 'reusableEvidence'].every(key => nullable(item[key], records))) &&
     data.pulls.every(item => positive(item.number) && isSha(item.head) && text(item.title)) &&

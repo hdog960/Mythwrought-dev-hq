@@ -101,7 +101,7 @@ test('new material checkpoint formats retain exact official HEAD and scoped auth
  const gi={...row,body:'Session09 material checkpoint — exact prior HEAD'+('b'.repeat(40))+'; official branch and PR543 readback exact'+head+'; 0/4 functional, 0 completed phase weight.'};
  const g=projectLiveComments([gi])[0];
  assert.equal(g.head,head);assert.equal(g.metrics[0].percent,0);
- assert.equal(projectLiveComments([{...b,body:'Session26 Personal Master reservation: exact HEAD '+head}]).length,0);
+ assert.equal(projectLiveComments([{...b,body:'Session26 Personal Master reservation: exact HEAD '+head}])[0].kind,'reservation');
 });
 
 import {liveProgressCheckpoint} from '../src/live-reports.mjs';
@@ -124,4 +124,15 @@ test('branch-only evidence never claims a clear creator gate',()=>{
  assert.equal(branchEvidence(d,[empty,{status:'rejected'}],t).state,'coverage unavailable');
  const pass={status:'fulfilled',value:{items:[{head_sha:head,status:'completed',conclusion:'success'}],limited:false}};
  assert.equal(branchEvidence(d,[pass,empty],t).state,'results observed; creator gate unverified');
+});
+
+test('a newer or simultaneous work reservation invalidates readiness but retains progress evidence',()=>{
+ const r=projected()[0].report;
+ const newer='2026-11-29T02:01:00Z';
+ const reservation=projectLiveComments([{...row,id:2,html_url:source.replace('-1','-2'),created_at:newer,updated_at:newer,body:'Session12 pre-authoring reservation under creator transfer: exact HEAD '+head}])[0];
+ assert.equal(reservation.kind,'reservation');
+ const v=live();v.reports.rows.push(reservation);
+ assert.equal(liveReadinessEvidence(developer,r,v,now+60000),false);
+ reservation.observedAt=t;assert.equal(liveReadinessEvidence(developer,r,v,now),false);
+ reservation.observedAt='2026-11-29T01:59:00Z';assert.equal(liveReadinessEvidence(developer,r,v,now),true);
 });

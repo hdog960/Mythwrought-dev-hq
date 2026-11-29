@@ -5,6 +5,7 @@ import { appendReports, parseReport, publicText, reportKey } from './report.mjs'
 import { collectHandoffs, collectOwnership, readCheckpoint, readCreatorReleaseRecord } from './checkpoints.mjs';
 import { qualificationInventory, reconcileQualification, requiredChecks } from './qualification.mjs';
 import { branchEvidence } from './branch-evidence.mjs';
+import { collectBrainstorm } from '../src/brainstorm-store.mjs';
 import { matchProduction, observeProduction } from './publication.mjs';
 import { inspectChangeScope } from './scope.mjs';
 export { publicVersion } from './publication.mjs';
@@ -413,7 +414,8 @@ export async function collect({ previous, state, token, fetcher = fetch, now = n
     else if (records.some(record => !record.head)) mark('handoffs', 'partial', 'Some receiving regional refs could not be verified');
     return records;
   });
-  const snapshot = { schemaVersion: SNAPSHOT_VERSION, generatedAt: attemptedAt, health,
+  const brainstorm=await collectBrainstorm({previous:previous?.brainstorm,pages,observedAt:attemptedAt});
+  const snapshot = { schemaVersion: SNAPSHOT_VERSION, generatedAt: attemptedAt, health, brainstorm,
     mainHead: head, developers: developers.map(item => {
       const statuses = feedResults.get(item.assignmentId);
       const reportFeedState = !statuses.length ? null : statuses.every(state => state === 'ok') ? 'ok' :

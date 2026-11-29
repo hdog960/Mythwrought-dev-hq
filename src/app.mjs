@@ -264,6 +264,8 @@ function liveAssignmentLine(developer) {
     node.append(el('div','',link((current?'':'Historical · ')+'Branch checks: '+branchEvidence.state,branchEvidence.source),
       ' · '+branchEvidence.checkCount+' check runs / '+branchEvidence.statusCount+' statuses', ' · ',time(branchEvidence.observedAt)));
   }
+  const reservation=navigator.onLine&&freshFeed(liveAssignments?.reports,Date.now(),300000)?liveAssignments.reports.rows.filter(r=>r.kind==='reservation'&&r.assignmentId===developer.assignmentId).sort((a,b)=>Date.parse(b.observedAt)-Date.parse(a.observedAt))[0]:null;
+  if(reservation&&(!checkpoint||Date.parse(reservation.observedAt)>=Date.parse(checkpoint.observedAt)))node.append(el('div','',link('New work reservation · readiness unverified',reservation.source),' · ',time(reservation.observedAt)));
   node.dataset.liveAssignment = developer.id;
   return node;
 }
@@ -414,8 +416,9 @@ function continuationButton(developer, report, primary = false) {
     }
     // Reserve synchronously before clipboard work, so a double tap cannot
     // start the same checkpoint twice. No ChatGPT execution claim is made.
-    consumedReports = {...consumedReports,[current.assignmentId]:latest.reportId};
-    saveLocal(consumedKey,consumedReports);
+    const reserved={...consumedReports,[current.assignmentId]:latest.reportId};
+    if(!saveLocal(consumedKey,reserved)){notify('Continuation not copied: device could not save duplicate protection.');return;}
+    consumedReports=reserved;
     refreshContinuationControls();
     try {
       await navigator.clipboard.writeText(latestPrompt);
@@ -1086,7 +1089,7 @@ function render(navigate = false) {
       blockersPanel(snapshot, scopedAssignments(), true)] };
   if (route === 'more' && sub === 'ideas') content = ideasPage(notify);
   else if (route === 'more' && sub === 'notes') content = creatorNotesPage({ notify, copy });
-  else if (route === 'more' && sub === 'brainstorm') content = brainstormPage(notify);
+  else if (route === 'more' && sub === 'brainstorm') content = brainstormPage(notify,snapshot?.brainstorm);
   else if (route === 'more' && !sub) content = moreIndex();
   else if (!snapshot) content = [header('Development evidence unavailable', 'Load the published snapshot to view developer assignments and progress.'),
     panel('Snapshot status', [muted(loadError ? 'No validated snapshot is available on this device.' : 'Loading the latest published snapshot.'),

@@ -41,7 +41,12 @@ function contentFingerprint(snapshot) {
   const statuses = Object.entries(health.sources).sort(([a], [b]) => a.localeCompare(b)).map(([key, item]) => [key, item.state, item.note]);
   const workload = Object.fromEntries(Object.entries(workflowLoad ?? {}).map(([status, bucket]) =>
     [status, bucket && { total: bucket.total, runs: bucket.runs }]));
-  const assignments = developers.map(({ branchObservedAt, ...assignment }) => assignment);
+  const assignments = developers.map(({ branchObservedAt, branchQualification, ...assignment }) => {
+    if(!branchQualification)return assignment;
+    const {observedAt,...evidence}=branchQualification;
+    return {...assignment,branchQualification:evidence};
+  });
+  if(content.brainstorm){const {observedAt,...board}=content.brainstorm;content.brainstorm=board;}
   // Each scheduled run sees itself before completion. The heartbeat carries new
   // run links without publishing a fresh build solely because the run ID changed.
   const scheduleState = { observed: Boolean(schedule?.latest), lastConclusion: schedule?.lastCompleted?.conclusion ?? null };

@@ -87,7 +87,11 @@ export function projectLiveComments(data) {
       // Restrict to one unambiguous explicit HEAD in a checkpoint/session heading.
       if(!/^\s*(?:#{1,6}\s*)?(?:(?:[A-Z /_-]+DEV\s*(?:\/\s*Personal)?\s*)?SESSION\s*\d+|Session\s*\d+)/i.test(row.body))continue;
       // Reservations are in-flight work notices, not completion checkpoints.
-      if(/^\s*(?:#{1,6}\s*)?Session\s*\d+[^\n]{0,80}\breservation(?:\s*:|\s+under)/i.test(row.body))continue;
+      if(/^\s*(?:#{1,6}\s*)?Session\s*\d+[^\n]{0,80}\breservation(?:\s*:|\s+under)/i.test(row.body)){
+        if(liveReportSources.filter(d=>d.reportSources.some(s=>s.number===n)).length===1)
+          records.push({kind:'reservation',assignmentId:assignment.assignmentId,source:row.html_url,observedAt:row.created_at});
+        continue;
+      }
       const head=legacyHead(row.body,assignment);
       // Shared assignment sources cannot identify a legacy sender from owner ID alone.
       if(liveReportSources.filter(d=>d.reportSources.some(s=>s.number===n)).length!==1)continue;
@@ -136,6 +140,10 @@ export function liveReadinessEvidence(developer,report,live,now=Date.now()) {
   const head=matchHead(developer,live,now);
   if(!head||head!==report.commit)return false;
   const reports=uniqueLiveReports(live).filter(r=>r.assignmentId===developer.assignmentId);
+  // A conflicting ID anywhere in the current assignment window must not
+  // accidentally expose an older ready report when the conflict is removed.
+  const raw=live.reports.rows.filter(r=>r.kind==='report'&&r.report.assignmentId===developer.assignmentId).map(r=>r.report);
+  if(raw.some(r=>!reports.some(s=>reportKey(s)===reportKey(r))))return false;
   const latest=latestFor(reports,developer.assignmentId);
   if(!latest||latest.reportId!==report.reportId||latest.commit!==head||
     latest.source!==report.source||latest.execution?.readyToContinue!==true||
@@ -145,7 +153,10 @@ export function liveReadinessEvidence(developer,report,live,now=Date.now()) {
     latest.releaseReadiness!==report.releaseReadiness||JSON.stringify(latest.dependencyIds??null)!==JSON.stringify(report.dependencyIds??null)||
     !Array.isArray(latest.blockers)||latest.blockers.length)return false;
   const checkpoint=liveCheckpoint(developer,live,now);
-  return !checkpoint||Date.parse(checkpoint.observedAt)<=Date.parse(report.reportedAt);
+  if(checkpoint&&Date.parse(checkpoint.observedAt)>Date.parse(report.reportedAt))return false;
+  // An in-flight reservation is not progress, but it invalidates old readiness.
+  // Equal timestamps are ambiguous and therefore fail closed.
+  return !live.reports.rows.some(r=>r.kind==='reservation'&&r.assignmentId===developer.assignmentId&&Date.parse(r.observedAt)>=Date.parse(report.reportedAt));
 }
 
 // A coordination comment may supersede readiness, but must not erase prior

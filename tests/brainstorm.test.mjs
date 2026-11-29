@@ -35,3 +35,26 @@ test('refinement history and period summaries remain evidence-based',()=>{
  assert.deepEqual([summary.newThreads,summary.replies,summary.refinements],[1,1,1]);
  assert.equal(activitySummary([],Date.parse(at),7).activeThreads,0);
 });
+
+import {collectBrainstorm,mergeBoard,displayBoard,proposalDraft,validBoard} from '../src/brainstorm-store.mjs';
+test('disabled publishing never fetches a shared channel; future approved collection preserves immutable events',async()=>{
+ let calls=0;
+ const off=await collectBrainstorm({pages:async()=>{calls++;throw Error('must not read');},observedAt:at});
+ assert.equal(off.state,'disabled');assert.equal(calls,0);
+ const binding={lane:t.lane,publisher:123,issue:99};
+ const {source:unused,at:unusedAt,...data}=t;
+ const comment={id:5,user:{id:123},issue_url:'https://api.github.com/repos/hdog960/Mythwrought-dev-hq/issues/99',html_url:'https://github.com/hdog960/Mythwrought-dev-hq/issues/99#issuecomment-5',created_at:at,updated_at:at,
+ body:'<!-- mythwrought-brainstorm:v1 -->\n```json\n'+JSON.stringify({...data,publish:true})+'\n```'};
+ const first=await collectBrainstorm({enabled:true,enrollment:[binding],pages:async()=>({items:[comment],limited:false}),observedAt:at});
+ assert.equal(validBoard(first),true);assert.equal(first.events.length,1);
+ const second=await collectBrainstorm({enabled:true,enrollment:[binding],previous:first,pages:async()=>{throw Error('network');},observedAt:at});
+ assert.equal(second.state,'unavailable');assert.deepEqual(second.events,first.events);
+ const conflict={...comment,body:comment.body.replace('Fixture proposal','Changed proposal')};
+ const third=mergeBoard(first,[conflict],[binding],at);
+ assert.equal(third.events.length,0);assert.deepEqual(third.conflicts,[t.id]);
+ assert.equal(mergeBoard(third,[comment],[binding],at).events.length,0);
+ const thread=displayBoard(first)[0];
+ assert.equal(proposalDraft(thread,'saved',at),null);
+ const proposal=proposalDraft(thread,'concept approved',at);
+ assert.equal(proposal.developmentAuthorized,false);assert.equal(proposal.source,comment.html_url);
+});

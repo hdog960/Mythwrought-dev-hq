@@ -45,11 +45,14 @@ export const boardEvents=Object.freeze([]);
 // Read-only enrollment contract. Distinct public identities must be explicitly
 // approved by the creator; a shared owner login is not ten authenticated lanes.
 export const approvedEnrollment=Object.freeze([]);
+// Explicit creator approval of a PUBLIC export is independently required.
+// Do not turn this on merely because a publisher can authenticate.
+export const publicBoardEnabled=false;
 export function parsePublisherEvent(row,enrollment=approvedEnrollment){
  if(!isRecord(row)||!Number.isSafeInteger(row.id)||row.id<=0||
   !isISO(row.created_at)||row.created_at!==row.updated_at||
   typeof row.body!=='string'||new TextEncoder().encode(row.body).length>12000)return null;
- const records=enrollment.filter(x=>participants.includes(x.lane)&&Number.isSafeInteger(x.publisher)&&x.publisher>0&&Number.isSafeInteger(x.issue)&&x.issue>0);
+ const records=enrollment.filter(x=>isRecord(x)&&participants.includes(x.lane)&&Number.isSafeInteger(x.publisher)&&x.publisher>0&&Number.isSafeInteger(x.issue)&&x.issue>0);
  const candidates=records.filter(x=>x.publisher===row.user?.id&&row.issue_url==='https://api.github.com/repos/hdog960/Mythwrought-dev-hq/issues/'+x.issue);
  if(candidates.length!==1||records.filter(x=>x.publisher===candidates[0].publisher).length!==1||
   records.filter(x=>x.lane===candidates[0].lane).length!==1)return null;

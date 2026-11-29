@@ -12,7 +12,7 @@ permissions:
   contents: read
 jobs:
   focused:
-    if: github.head_ref == 'dev/hq-operation-command-center-20261128'
+    if: github.head_ref == 'dev/hq-personal-completion-20261128'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -20,12 +20,14 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - run: node scripts/verify-root-release.mjs
       - run: node --check src/app.mjs && node --check src/live-github.mjs && node --check scripts/report.mjs && node --test tests/live-command.test.mjs tests/live-and-handoff.test.mjs tests/foundation.test.mjs tests/hq-command-progress.test.mjs tests/live-reports.test.mjs tests/brainstorm.test.mjs
   mobile-webkit:
-    if: github.head_ref == 'dev/hq-operation-command-center-20261128'
+    if: github.head_ref == 'dev/hq-personal-completion-20261128'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:

@@ -82,6 +82,7 @@ const activeWindow = 2 * 60 * 60_000;
 
 export function assignmentStatus(snapshot, developer, now = Date.now()) {
   const status = (label, tone, basis, source) => ({ label, tone, basis, source });
+  if (developer.creatorPaused) return status('Paused by creator', 'gold', developer.status, developer.source);
   const handoff = handoffFrom(snapshot, developer.assignmentId);
   if (handoff) return status('Handed off', 'gold', 'Creator-approved regional handoff', handoff.source);
   if (developer.ownershipRequired && !developer.ownership) return status('Status unknown', '', 'Creator ownership source unavailable');
@@ -115,7 +116,8 @@ export function assignmentStatus(snapshot, developer, now = Date.now()) {
     if (knownSchedule && developer.scheduleEnabled === false) return status('Paused', 'gold', 'Scheduler configuration when checked');
     if (knownSchedule && developer.scheduleEnabled === true) return status('Scheduled', 'purple', 'Scheduler configuration when checked');
     if (exactReport && latest.nextObjective && latest.blockers?.length === 0 &&
-        !['running', 'queued', 'waiting', 'blocked'].includes(latest.execution?.state) &&
+        latest.execution?.state === 'complete' && latest.execution.readyToContinue === true &&
+        now - Date.parse(latest.execution.observedAt) >= 0 && now - Date.parse(latest.execution.observedAt) <= activeWindow &&
         ['development', 'qualification'].includes(latest.outcome)) {
       return status('Ready to continue', 'green', 'Exact-commit checkpoint with a reported next objective', latest.source);
     }
@@ -133,7 +135,7 @@ export function developerWork(snapshot, developers = snapshot.developers, now = 
     const current = observed && developer.head === report.commit && developer.reportFeedState !== 'unavailable' &&
       age >= 0 && age <= activeWindow;
     const deferred = developer.deferred || developer.status === 'Deferred per brief';
-    const state = deferred ? 'deferred' : current ? observed.state
+    const state = developer.creatorPaused ? 'paused' : deferred ? 'deferred' : current ? observed.state
       : report?.releaseReadiness === 'fully accepted' && developer.head === report.commit ? 'complete'
       : developer.scheduleEnabled === false ? 'paused'
       : !report && developer.lastSchedulerResult ? 'recorded'
@@ -164,7 +166,7 @@ export function blockerSummary(snapshot, developers = snapshot.developers) {
 }
 
 export function nextScheduledRun(developer, now = Date.now()) {
-  if (developer.scheduleEnabled !== true || !Number.isInteger(developer.minute) || !developer.timezone) return null;
+  if (developer.scheduleKind === 'one-time' || developer.scheduleEnabled !== true || !Number.isInteger(developer.minute) || !developer.timezone) return null;
   const start = Date.parse(developer.scheduleStartsAt);
   const after = Math.floor(now / 60_000) * 60_000 + 60_000;
   let candidate = Math.max(after, Number.isFinite(start) ? start : after);

@@ -1,5 +1,5 @@
-const cacheName = 'mythwrought-hq-shell-fd737ec38f2f473b';
-const shell = ["./","./app.mjs","./assets/apple-touch.png","./assets/icon-192.png","./assets/icon-512.png","./automation.mjs","./command-center.mjs","./creator-notes.mjs","./dashboard.mjs","./estimates.mjs","./ideas.mjs","./index.html","./insights.mjs","./live-github.mjs","./manifest.webmanifest","./model.mjs","./operations.mjs","./releases.mjs","./roadmap.mjs","./styles.css","./ui.mjs"];
+const cacheName = 'mythwrought-hq-shell-3a9f128595a63d0d';
+const shell = ["./","./app.mjs","./assets/apple-touch.png","./assets/icon-192.png","./assets/icon-512.png","./automation.mjs","./brainstorm-ledger.mjs","./brainstorm-page.mjs","./brainstorm-store.mjs","./command-center.mjs","./creator-notes.mjs","./dashboard.mjs","./estimates.mjs","./hq-progress.mjs","./hq-readiness.mjs","./ideas.mjs","./index.html","./insights.mjs","./live-github.mjs","./live-heads.mjs","./live-report-sources.mjs","./live-reports.mjs","./manifest.webmanifest","./model.mjs","./operations.mjs","./releases.mjs","./report-contract.mjs","./roadmap.mjs","./styles.css","./ui.mjs"];
 const shellURLs = new Set(shell.map(path => new URL(path, self.registration.scope).href));
 
 self.addEventListener('install', event => {

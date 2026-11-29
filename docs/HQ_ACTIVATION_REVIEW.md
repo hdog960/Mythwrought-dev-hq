@@ -6,3 +6,6 @@ Core HQ candidate is still draft PR6. No merge/deploy permission granted.
 4. Production: after exact candidate qualification, explicit approval to merge/deploy HQ only, then actual public HTTPS retrieval and installed iPhone testing, including an actual eligible developer report and continuation copy. A fixture pass is not physical acceptance.
 5. Preserve existing roster and holds until separate creator-approved reconciliation. Current source code does not read private ChatGPT execution or cross-account scheduler state.
 No changes to game, developer prompts, automations, Codex, paid hosting or deployment are authorized by this review. The public board remains disabled.
+
+## Subsequent creator decisions
+Core HQ source PR6 merged as f13e86f350f99e29116079fbda3f307c2eb9ca5b; public board authorized at HQ issue7, Personal reporting amendments delivered to seven manual assignments. Business enrollment is deferred and explicitly does not block Personal completion. No Business schedule or ownership change. Session13 found branch-based Pages root shell stale despite successful deployment; replacement candidate must qualify exact root/source parity before further release. Installed iPhone and actual public HTTP acceptance remain distinct.

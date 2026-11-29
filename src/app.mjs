@@ -349,7 +349,11 @@ const statusBadge = developer => {
   let { label, tone } = assignmentStatus(snapshot, developer);
   if(developer.category==='manual'&&!developer.creatorPaused&&!developer.historical){
     const live=liveAssignmentObservation(developer,navigator.onLine?liveAssignments:null);
+    const report=reportFor(developer);
+    const current=report&&live.head===report.commit&&navigator.onLine&&freshFeed(liveAssignments?.reports,Date.now(),300000)&&liveAssignments.reports.rows.some(r=>r.kind==='report'&&r.report.reportId===report.reportId&&r.report.assignmentId===developer.assignmentId&&r.report.commit===live.head);
+    const age=Date.now()-Date.parse(report?.execution?.observedAt);
     if(live.active){label='Workflow active';tone='blue';}
+    else if(current&&age>=0&&age<=7200000&&['waiting','blocked'].includes(report.execution?.state)){label=report.execution.state==='waiting'?'Developer reports waiting':'Developer reports blocked';tone='gold';}
     else if(label==='Ready to continue'&&!readinessFor(developer,reportFor(developer)).ready){label='Readiness unverified';tone='gold';}
     else if(readinessFor(developer,reportFor(developer)).ready){label='Ready to continue';tone='green';}
   }
@@ -472,7 +476,7 @@ function progressLine(developer) {
   for(const item of value.scopedCounts??[]){
     const percentage=Math.floor(item.amount/item.target*100);
     const bar=el('progress','hq-progress-bar');bar.max=item.target;bar.value=item.amount;
-    bar.setAttribute('aria-label',item.label+' '+item.amount+' of '+item.target+' authored');
+    bar.setAttribute('aria-label',item.label+' '+item.amount+' of '+item.target);
     block.append(el('div','hq-progress-label',el('span','',item.label),el('strong','',item.amount+'/'+item.target+' · '+percentage+'%')),bar);
   }
   if(value.source)block.append(link('Progress evidence',value.source));

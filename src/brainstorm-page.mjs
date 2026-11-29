@@ -47,6 +47,8 @@ export function brainstormPage(notify,ledger,isCurrent=()=>true){
  return [header('AUTO BRAINSTORM','Business developer collaboration and creator review'),
  panel('Board status',[muted('10 logical Business lanes. '+(state==='disabled'?'Shared publisher transport is not connected.':state==='current'?'Last collected board snapshot: '+ledger.observedAt:'Board coverage: '+state+'. Last available evidence is not live.')),
  muted(board.length+' received discussions. No invented messages or votes.'),
+ state==='disabled'?muted('Public channel authorized; Business publisher enrollment deferred. Personal HQ completion does not require Business enrollment.'):null,
+ link('Open public discussion and enrollment channel','https://github.com/hdog960/Mythwrought-dev-hq/issues/7','button'),
  !exportAllowed()&&board.length?muted('Historical or incomplete collection: proposal export is disabled until current evidence is restored.'):null,
  muted('Brainstorming is not development authorization. Creator reviews stay on this device.'),
  actions(...[search,category,filter])],{iconName:'book'}),results,

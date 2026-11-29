@@ -24,3 +24,11 @@ test('roadmap measures actual milestone effort and does not fabricate an unknown
  assert.equal(roadmapCompletion([],magic,magic.head).historical,false);
  assert.equal(roadmapCompletion([],magic,'b'.repeat(40)).historical,true);
 });
+
+test('actual report quantities appear without fabricating a weighted roadmap percentage',()=>{
+ const q={...report,quantitative:[{id:'forms',unit:'authored architectural forms',state:'implemented',amount:204,target:204},{id:'handoffs',unit:'functional prerequisites',state:'qualified',amount:0,target:3},{id:'invalid',unit:'invalid',state:'implemented',amount:4,target:2}]};
+ const p=roadmapCompletion([q],dev,head);
+ assert.equal(p.percent,null);assert.equal(p.historical,false);
+ assert.deepEqual(p.scopedCounts,[{label:'authored architectural forms · implemented',amount:204,target:204},{label:'functional prerequisites · qualified',amount:0,target:3}]);
+ assert.equal(roadmapCompletion([q],dev,'b'.repeat(40)).historical,true);
+});

@@ -13,17 +13,31 @@ const reviewed = Object.freeze({
   'dungeon-v1': {head:'7756e26ba3e9a8287782f696f8ed7ea6192d8967',path:'docs/forgotten-depths/SESSION_29.md',percent:null,detail:'Overall roadmap acceptance not stated',scope:'204/204 authored architectural signatures; 0 final accepted architecture'}
 });
 
+// Scoped quantities are independent of weighted roadmap completion. A candidate
+// implementation count must not imply acceptance or a whole-roadmap percentage.
+export function reportedQuantities(report){
+  if(!Array.isArray(report?.quantitative))return [];
+  const ids=new Set(), result=[];
+  for(const q of report.quantitative){
+    if(ids.has(q.id)||!Number.isSafeInteger(q.amount)||q.amount<0||
+      !Number.isSafeInteger(q.target)||q.target<=0||q.amount>q.target)continue;
+    ids.add(q.id);
+    result.push({label:q.unit+' · '+q.state,amount:q.amount,target:q.target});
+  }
+  return result;
+}
 export function roadmapCompletion(reports, developer, liveHead = null, checkpoint = null) {
   const current = liveHead || developer.head;
   const latest = latestFor(reports, developer.assignmentId);
   const plan = roadmapProgress(reports, developer.assignmentId);
+  const quantities=reportedQuantities(latest);
   if (plan && latest && !(checkpoint?.exactLiveHead&&checkpoint.metrics?.length&&latest.commit!==liveHead)) {
     const total = plan.milestones.reduce((sum, m) => sum + m.effort, 0);
     const done = plan.milestones.filter(m => m.complete);
     const weight = done.reduce((sum,m) => sum + m.effort, 0);
     if (Number.isFinite(total) && total > 0 && Number.isFinite(weight)) return {
       percent: Math.min(100, Math.floor(weight / total * 100)), detail: done.length + '/' + plan.milestones.length + ' milestones · effort-weighted',
-      scope: 'Roadmap progress, not release acceptance', source: latest.source, head: latest.commit,
+      scope: 'Roadmap progress, not release acceptance', source: latest.source, head: latest.commit, scopedCounts:quantities,
       historical: !current || latest.commit !== current || (latest.provenance==='live-registered-public-comment'&&!liveHead) || (developer.reportFeedState !== 'ok' && latest.provenance !== 'live-registered-public-comment'),
     };
   }
@@ -31,6 +45,7 @@ export function roadmapCompletion(reports, developer, liveHead = null, checkpoin
     const m=checkpoint.metrics.find(x=>x.kind==='formal')??checkpoint.metrics[0];
     return {percent:m.percent,detail:m.detail,scope:m.kind==='formal'?'Formal credit, not engineering estimate':'Scoped authoring count, not whole roadmap',source:checkpoint.source,head:checkpoint.head,historical:false,scopedCounts:m.scopedCounts??[]};
   }
+  if(latest&&quantities.length)return {percent:null,detail:'Scoped reported quantities; complete weighted roadmap not supplied',scope:'Developer-reported quantities, not overall acceptance',source:latest.source,head:latest.commit,historical:!liveHead||latest.commit!==liveHead,scopedCounts:quantities};
   const item = reviewed[developer.assignmentId];
   if (item) return {percent:item.percent,detail:item.detail,scope:item.scope,
     source:item.source??game + item.head + '/' + item.path,head:item.head,historical:!liveHead || item.head !== liveHead,scopedCounts:item.scopedCounts??[]};

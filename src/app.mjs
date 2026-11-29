@@ -10,7 +10,7 @@ import { actionGroups, creatorActions } from './command-center.mjs';
 import { releaseOverview } from './releases.mjs';
 import { masterRoadmap } from './roadmap.mjs';
 import { automationOverview, efficiencySignals } from './automation.mjs';
-import { liveRefreshInterval, readLiveGitHub } from './live-github.mjs';
+import { liveRefreshInterval, readLiveGitHub, assignmentRefreshInterval, readLiveAssignments, liveAssignmentObservation } from './live-github.mjs';
 
 const routes = [
   ['home', 'Home', 'home'], ['developers', 'Developers', 'users'], ['roadmap', 'Roadmap', 'map'],
@@ -62,6 +62,9 @@ let pendingWorker = null;
 let liveGitHub = null;
 let checkingGitHub = false;
 let lastGitHubCheck = 0;
+let liveAssignments = null;
+let checkingAssignments = false;
+let lastAssignmentCheck = 0;
 
 for (const [id, name, pictogram] of routes) {
   const item = link([icon(pictogram), el('span', '', name)], '#' + id, 'nav-item');
@@ -89,12 +92,13 @@ window.addEventListener('online', () => {
 window.addEventListener('offline', () => {
   renderStatus();
   updateLiveGitHubPanels();
+  for (const control of main.querySelectorAll('[data-continue-assignment]')) control.disabled = true;
   if (activePath === 'inbox') render();
 });
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) { load(); checkUpdates(); }
 });
-setInterval(() => { if (!document.hidden) { load(); checkUpdates(); } }, 10 * 60_000);
+setInterval(() => { if (!document.hidden) { load(); checkUpdates(); void checkLiveAssignments(); } }, assignmentRefreshInterval);
 
 function notify(message) {
   clearTimeout(toastTimer);
@@ -180,8 +184,36 @@ async function load(manual = false) {
     const editingLocal = activePath === 'more/ideas' || activePath === 'more/notes' ||
       Boolean(main.querySelector('form[data-preferences-dirty]'));
     if (!editingLocal && (activePath === null || former?.generatedAt !== snapshot?.generatedAt || loadError !== priorError)) render();
-    if (navigator.onLine && (cached || loadError || freshState(snapshot) === 'Stale snapshot')) void checkLiveGitHub();
+    if (navigator.onLine && !document.hidden) void checkLiveAssignments();
   }
+}
+
+async function checkLiveAssignments() {
+  if (!navigator.onLine || document.hidden || checkingAssignments ||
+      Date.now() < Math.max(lastAssignmentCheck + assignmentRefreshInterval, liveAssignments?.retryAt ?? 0)) return;
+  checkingAssignments = true;
+  lastAssignmentCheck = Date.now();
+  try { liveAssignments = await readLiveAssignments({ previous: liveAssignments }); }
+  finally {
+    checkingAssignments = false;
+    updateLiveGitHubPanels();
+    for (const node of main.querySelectorAll('[data-live-assignment]')) {
+      const developer = snapshot?.developers.find(item => item.id === node.dataset.liveAssignment);
+      if (developer) node.replaceWith(liveAssignmentLine(developer));
+    }
+    for (const control of main.querySelectorAll('[data-continue-assignment]')) {
+      const developer = snapshot?.developers.find(item => item.id === control.dataset.continueAssignment);
+      const report = developer && reportFor(developer);
+      control.disabled = !developer || !canContinue(developer, report) || !continuationFor(developer, report, snapshot);
+    }
+  }
+}
+
+function liveAssignmentLine(developer) {
+  const observation = liveAssignmentObservation(developer, navigator.onLine ? liveAssignments : null);
+  const node = el('div', 'muted', observation.source ? link(observation.label, observation.source) : observation.label);
+  node.dataset.liveAssignment = developer.id;
+  return node;
 }
 
 async function checkLiveGitHub(manual = false) {
@@ -214,7 +246,8 @@ function liveGitHubPanel(staleOnly = false) {
   const count = state => String(counts?.[state] ?? 'Unavailable');
   const next = lastGitHubCheck && new Date(Math.max(lastGitHubCheck + liveRefreshInterval, liveGitHub?.retryAt ?? 0)).toISOString();
   const section = panel('Live GitHub activity', [
-    muted('Direct observations cover the game main branch and workflow counts. HQ decisions still use the published snapshot.'),
+    muted('Foreground refresh target: two minutes. Bounded live PR and workflow feeds are separate from the snapshot. Missing rows do not establish inactivity or readiness.'),
+    fields([['Live PR feed', liveAssignments?.pulls?.state === 'ok' ? time(liveAssignments.pulls.observedAt) : 'Unavailable'], ['Live workflow feed', liveAssignments?.runs?.state === 'ok' ? time(liveAssignments.runs.observedAt) : 'Unavailable'], ['Rate-limit backoff', liveAssignments?.retryAt > Date.now() ? time(liveAssignments.retryAt) : 'None']]),
     checkingGitHub ? muted('Checking public GitHub…') : null,
     !navigator.onLine && liveGitHub ? muted('Offline. Showing the last direct check.') : null,
     liveGitHub ? fields([['Observed', time(liveGitHub.observedAt)],
@@ -224,7 +257,7 @@ function liveGitHubPanel(staleOnly = false) {
     actions(control, link('Open GitHub Actions', 'https://github.com/hdog960/Mythwrought/actions', 'button')),
   ], { iconName: 'signal' });
   section.dataset.liveGithub = staleOnly ? 'stale-only' : '';
-  section.hidden = staleOnly && !cached && !loadError && freshState(snapshot) !== 'Stale snapshot';
+  section.hidden = false;
   return section;
 }
 
@@ -281,7 +314,7 @@ function preferences() {
 function scopedAssignments(includeHistorical = false) {
   const labels = Object.fromEntries(Object.entries(preferences()).map(([id, entry]) => [id, entry?.account]));
   const developers = includeHistorical ? snapshot.developers :
-    snapshot.developers.filter(item => !handoffFrom(snapshot, item.assignmentId));
+    snapshot.developers.filter(item => !item.historical && !handoffFrom(snapshot, item.assignmentId));
   return scopedDevelopers(developers, accountScope, labels);
 }
 
@@ -302,19 +335,37 @@ function accountFilter() {
   return controls;
 }
 
+// Interim conservative gate: positive completion evidence is mandatory.
+function canContinue(developer, report) {
+  if (!developer || developer.creatorPaused || developer.historical || !navigator.onLine || cached ||
+      freshState(snapshot) === 'Stale snapshot' || developer.reportFeedState !== 'ok' ||
+      !developer.head || report?.commit !== developer.head || report.execution?.state !== 'complete' ||
+      !report.nextObjective || !Array.isArray(report.blockers) || report.blockers.length ||
+      report.releaseReadiness === 'fully accepted' || developer.requiredGate?.state !== 'clear' ||
+      developer.requiredGate?.head !== developer.head) return false;
+  const age = Date.now() - Date.parse(report.execution.observedAt);
+  if (!(age >= 0 && age <= 7200000)) return false;
+  const observation = liveAssignmentObservation(developer, liveAssignments);
+  return observation.head === developer.head && !observation.active && liveAssignments?.runs?.state === 'ok' &&
+    Date.now() - Date.parse(liveAssignments.runs.observedAt) >= 0 &&
+    Date.now() - Date.parse(liveAssignments.runs.observedAt) <= 300000;
+}
+
 function continuationButton(developer, report, primary = false) {
   const prompt = continuationFor(developer, report, snapshot);
   const control = button('Continue Development', () => {
     const current = snapshot.developers.find(item => item.id === developer.id);
     const latest = current && reportFor(current);
     const latestPrompt = current && continuationFor(current, latest, snapshot);
-    if (!latestPrompt) {
+    if (!latestPrompt || !canContinue(current, latest)) {
       notify('A current continuation checkpoint is unavailable.');
       return;
     }
     copy(latestPrompt, `Checkpoint ${short(current.head)} copied`);
   }, primary ? 'primary' : '');
-  control.disabled = !prompt;
+  control.disabled = !prompt || !canContinue(developer, report);
+  control.dataset.continueAssignment = developer.id;
+  control.title = 'Requires current developer readiness and qualification evidence';
   return control;
 }
 
@@ -357,8 +408,7 @@ const teamNames = { manual: 'Manual Developers', codex: 'Codex Developers', auto
 function teamPanel(category, developers) {
   const group = developers.filter(item => item.category === category);
   const verifiedSchedules = group.filter(item => item.scheduleObservedAt);
-  const shown = (category === 'automatic' ? [...verifiedSchedules, ...group.filter(item => !item.scheduleObservedAt)] : group)
-    .slice(0, category === 'automatic' ? 3 : 2);
+  const shown = category === 'automatic' ? [...verifiedSchedules, ...group.filter(item => !item.scheduleObservedAt)] : group;
   const count = category === 'automatic' && accountScope === 'all'
     ? badge(`${group.length} / ${Math.max(group.length, automaticSlots)} roster entries`, 'green')
     : badge(String(group.length), categoryTone[category]);
@@ -368,7 +418,7 @@ function teamPanel(category, developers) {
     shown.length ? rows(shown.map(developer => {
       const report = reportFor(developer);
       return row(developerLink(developer, developer.name), [
-        developer.project, el('div', 'team-status', statusBadge(developer)),
+        developer.project, el('div', 'team-status', statusBadge(developer)), liveAssignmentLine(developer),
         category === 'manual' ? actions(continuationButton(developer, report), openConversation(developer)) : null,
         category === 'manual' && !continuationFor(developer, report, snapshot) ? muted('Awaiting a verified checkpoint.') : null,
         category === 'automatic' && developer.scheduleObservedAt

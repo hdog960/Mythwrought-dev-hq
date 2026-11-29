@@ -1,6 +1,8 @@
 import { approvalQueue, freshState, handoffFrom, isSnapshot, latestFor, prerequisiteName } from './model.mjs';
 import { actions, badge, button, el, fields, header, icon, link, list, muted, panel, readLocal, row, rows, saveLocal, short, time } from './ui.mjs';
 import { remainingSessions, roadmapProgress } from './estimates.mjs';
+import { roadmapCompletion } from './hq-progress.mjs';
+import { continuationReadiness } from './hq-readiness.mjs';
 import { ideasPage } from './ideas.mjs';
 import { congestion, studioTimeline, summarize } from './insights.mjs';
 import { accountLabels, accountOf, assignmentStatus, automaticSlots, continuationFor, conversationURL, scopedDevelopers } from './operations.mjs';
@@ -65,6 +67,9 @@ let lastGitHubCheck = 0;
 let liveAssignments = null;
 let checkingAssignments = false;
 let lastAssignmentCheck = 0;
+const consumedKey = 'hq-consumed-continuations-v1';
+const storedConsumed = readLocal(consumedKey, {});
+let consumedReports = storedConsumed && typeof storedConsumed === 'object' && !Array.isArray(storedConsumed) ? storedConsumed : {};
 
 for (const [id, name, pictogram] of routes) {
   const item = link([icon(pictogram), el('span', '', name)], '#' + id, 'nav-item');
@@ -203,10 +208,10 @@ async function checkLiveAssignments() {
       const developer = snapshot?.developers.find(item => item.id === node.dataset.liveAssignment);
       if (developer) node.replaceWith(liveAssignmentLine(developer));
     }
-    for (const control of main.querySelectorAll('[data-continue-assignment]')) {
-      const developer = snapshot?.developers.find(item => item.id === control.dataset.continueAssignment);
-      const report = developer && reportFor(developer);
-      control.disabled = !developer || !canContinue(developer, report) || !continuationFor(developer, report, snapshot);
+    refreshContinuationControls();
+    for (const node of main.querySelectorAll('[data-roadmap-progress]')) {
+      const developer=snapshot?.developers.find(item=>item.id===node.dataset.roadmapProgress);
+      if(developer) node.replaceWith(progressLine(developer));
     }
   }
 }
@@ -337,25 +342,16 @@ function accountFilter() {
   return controls;
 }
 
-// Interim conservative gate: positive completion evidence is mandatory.
-function canContinue(developer, report) {
-  if (checkingAssignments || !developer || developer.creatorPaused || developer.historical || !navigator.onLine || cached ||
-      freshState(snapshot) === 'Stale snapshot' || developer.reportFeedState !== 'ok' ||
-      !developer.head || report?.commit !== developer.head || report.execution?.state !== 'complete' || report.execution.readyToContinue !== true ||
-      !report.nextObjective || !report.continuation || !Array.isArray(report.blockers) || report.blockers.length ||
-      report.releaseReadiness === 'fully accepted' || developer.requiredGate?.state !== 'clear' ||
-      developer.requiredGate?.head !== developer.head) return false;
-  const age = Date.now() - Date.parse(report.execution.observedAt);
-  if (!(age >= 0 && age <= 7200000)) return false;
-  const observation = liveAssignmentObservation(developer, liveAssignments);
-  return observation.head === developer.head && !observation.active && liveAssignments?.runs?.state === 'ok' &&
-    Date.now() - Date.parse(liveAssignments.runs.observedAt) >= 0 &&
-    Date.now() - Date.parse(liveAssignments.runs.observedAt) <= 300000;
+function readinessFor(developer, report) {
+  return continuationReadiness({snapshot,developer,report,live:liveAssignments,online:navigator.onLine,cached,
+    checking:checkingAssignments,consumed:developer && consumedReports[developer.assignmentId]});
 }
+
+function canContinue(developer, report) { return readinessFor(developer, report).ready; }
 
 function continuationButton(developer, report, primary = false) {
   const prompt = continuationFor(developer, report, snapshot);
-  const control = button('Continue Development', () => {
+  const control = button('Continue Development', async () => {
     const current = snapshot.developers.find(item => item.id === developer.id);
     const latest = current && reportFor(current);
     const latestPrompt = current && continuationFor(current, latest, snapshot);
@@ -363,12 +359,63 @@ function continuationButton(developer, report, primary = false) {
       notify('A current continuation checkpoint is unavailable.');
       return;
     }
-    copy(latestPrompt, `Checkpoint ${short(current.head)} copied`);
+    // Reserve synchronously before clipboard work, so a double tap cannot
+    // start the same checkpoint twice. No ChatGPT execution claim is made.
+    consumedReports = {...consumedReports,[current.assignmentId]:latest.reportId};
+    saveLocal(consumedKey,consumedReports);
+    refreshContinuationControls();
+    try {
+      await navigator.clipboard.writeText(latestPrompt);
+      notify('Checkpoint copied. Open the developer conversation to continue.');
+    } catch {
+      const next={...consumedReports}; delete next[current.assignmentId]; consumedReports=next;
+      saveLocal(consumedKey,consumedReports); refreshContinuationControls();
+      notify('Clipboard unavailable; continuation was not copied.');
+    }
   }, primary ? 'primary' : '');
-  control.disabled = !prompt || !canContinue(developer, report);
   control.dataset.continueAssignment = developer.id;
-  control.title = 'Requires current developer readiness and qualification evidence';
+  control.disabled = !prompt || !canContinue(developer, report);
+  control.title = readinessFor(developer, report).reason;
   return control;
+}
+
+function refreshContinuationControls() {
+  for (const control of main.querySelectorAll('[data-continue-assignment]')) {
+    const developer = snapshot?.developers.find(item => item.id === control.dataset.continueAssignment);
+    const report = developer && reportFor(developer);
+    control.disabled = !developer || !canContinue(developer,report) || !continuationFor(developer,report,snapshot);
+    control.title = readinessFor(developer,report).reason;
+  }
+  for (const node of main.querySelectorAll('[data-readiness-reason]')) {
+    const developer=snapshot?.developers.find(item=>item.id===node.dataset.readinessReason);
+    if (developer) node.textContent=readinessFor(developer,reportFor(developer)).reason;
+  }
+}
+
+function readinessLine(developer, report) {
+  const node=muted(readinessFor(developer,report).reason);
+  node.dataset.readinessReason=developer.id;
+  return node;
+}
+
+function progressLine(developer) {
+  const observation=liveAssignmentObservation(developer,navigator.onLine?liveAssignments:null);
+  const value=roadmapCompletion(snapshot.reports,developer,observation.head);
+  const block=el('div','hq-progress');
+  block.dataset.roadmapProgress=developer.id;
+  const label=value.percent===null?'Unknown':value.percent+'%';
+  block.append(el('div','hq-progress-label',el('span','','Roadmap completion'),el('strong','',label)));
+  if (value.percent!==null) {
+    const bar=el('progress','hq-progress-bar');
+    bar.max=100;bar.value=value.percent;
+    bar.setAttribute('aria-label',developer.name+' roadmap completion '+label);
+    block.append(bar);
+  } else block.append(el('div','hq-progress-unknown','Not yet measured'));
+  block.append(muted((value.historical?'Historical evidence · ':'')+value.detail));
+  if(value.scope)block.append(muted(value.scope));
+  if(value.source)block.append(link('Progress evidence',value.source));
+  block.append(developerLink(developer,'View roadmap details'));
+  return block;
 }
 
 function openConversation(developer) {
@@ -408,29 +455,31 @@ function developerPreferences(developer) {
 const teamNames = { manual: 'Manual Developers', codex: 'Codex Developers', automatic: 'Automatic Developers' };
 
 function teamPanel(category, developers) {
-  const group = developers.filter(item => item.category === category);
+  const group = developers.filter(item => category === 'paused' ? item.category === 'manual' && item.creatorPaused :
+    item.category === category && (category !== 'manual' || !item.creatorPaused));
+  const manual = category === 'manual' || category === 'paused';
   const verifiedSchedules = group.filter(item => item.scheduleObservedAt);
   const shown = category === 'automatic' ? [...verifiedSchedules, ...group.filter(item => !item.scheduleObservedAt)] : group;
   const count = category === 'automatic' && accountScope === 'all'
     ? badge(`${group.length} / ${Math.max(group.length, automaticSlots)} roster entries`, 'green')
     : badge(String(group.length), categoryTone[category]);
-  return panel(teamNames[category], [
+  return panel(category === 'paused' ? 'Paused Manual Developers' : category === 'manual' ? 'Active Manual Developers' : category === 'codex' ? 'Codex Roadmaps' : teamNames[category], [
     category === 'automatic' && accountScope === 'all'
       ? muted(`${verifiedSchedules.filter(item => item.scheduleEnabled).length} enabled when checked · ${verifiedSchedules.filter(item => !item.scheduleEnabled).length} paused when checked · ${group.length - verifiedSchedules.length} unverified`) : null,
     shown.length ? rows(shown.map(developer => {
       const report = reportFor(developer);
       return row(developerLink(developer, developer.name), [
-        developer.project, el('div', 'team-status', statusBadge(developer)), liveAssignmentLine(developer),
-        category === 'manual' ? actions(continuationButton(developer, report), openConversation(developer)) : null,
-        category === 'manual' && !canContinue(developer, report) ? muted('Waiting for verified continuation readiness.') : null,
+        developer.project, el('div', 'team-status', statusBadge(developer)), liveAssignmentLine(developer), progressLine(developer),
+        manual ? actions(continuationButton(developer, report), openConversation(developer)) : null,
+        manual ? readinessLine(developer,report) : null,
         category === 'automatic' && developer.scheduleObservedAt
           ? scheduleBadge(developer) : null,
         category === 'codex' && report?.milestone ? el('span', '', `Milestone · ${report.milestone}`) : null,
       ]);
     })) : muted('No assignments match this account filter.'),
-    actions(link(`View all ${category} developers`, `#developers/${category}`, 'button'),
+    actions(link(`View all ${manual?'manual':category} developers`, `#developers/${manual?'manual':category}`, 'button'),
       category === 'automatic' ? link('Automation oversight', '#more/automations', 'button') : null),
-  ], { iconName: category === 'automatic' ? 'bolt' : 'users', end: count, tone: 'team-card ' + category });
+  ], { iconName: category === 'automatic' ? 'bolt' : 'users', end: count, tone: 'team-card ' + (manual?'manual':category) });
 }
 
 function home() {
@@ -467,9 +516,9 @@ function home() {
     : muted('Waiting for a verified development session report.'), { iconName: 'bolt' });
   const notes = creatorNotes().filter(note => !note.archived).length;
   return [hero, accountFilter(), el('div', 'operations-home',
-    nextAction,
     liveGitHubPanel(true),
-    focus ? null : el('div', 'team-grid', ['manual', 'codex', 'automatic'].map(category => teamPanel(category, developers))),
+    focus ? null : el('div', 'team-grid hq-command-teams', ['manual', 'paused', 'automatic', 'codex'].map(category => teamPanel(category, developers))),
+    nextAction,
     el('div', 'dashboard-grid', workloadPanel(snapshot, developers), blockersPanel(snapshot, developers)),
     focus ? outcomes : el('div', 'dashboard-grid',
       panel('Creator Notes', [
@@ -499,18 +548,18 @@ function developerIndex(category = 'all') {
   const available = scopedAssignments();
   const matches = available.filter(item => category === 'all' || category === item.category);
   const historical = ['all', 'manual'].includes(category) ?
-    scopedAssignments(true).filter(item => handoffFrom(snapshot, item.assignmentId)) : [];
+    scopedAssignments(true).filter(item => item.historical || handoffFrom(snapshot, item.assignmentId)) : [];
   const gaps = category === 'automatic' && accountScope === 'all'
     ? Math.max(0, automaticSlots - matches.length) : 0;
   const tiles = matches.map(developer => {
     const report = reportFor(developer);
     return el('article', 'panel', badge(labelFor(developer.category), categoryTone[developer.category]),
       developerLink(developer, developer.name, 'card-link'), el('p', '', developer.project),
-      muted(report ? `Latest outcome · ${report.outcome}` : developer.authority), el('div', '', statusBadge(developer)),
+      muted(report ? `Latest outcome · ${report.outcome}` : developer.authority), el('div', '', statusBadge(developer)), liveAssignmentLine(developer), progressLine(developer),
       developer.category === 'automatic' && developer.scheduleObservedAt
-        ? [muted(`Hourly at :${String(developer.minute).padStart(2, '0')} · ${developer.timezone}`), el('div', '', scheduleBadge(developer))] : null,
+        ? [muted(`Recorded slot :${String(developer.minute).padStart(2, '0')} · ${developer.timezone}`), el('div', '', scheduleBadge(developer))] : null,
       developer.category === 'manual' ? actions(continuationButton(developer, report), openConversation(developer)) : null,
-      developer.category === 'manual' && !continuationFor(developer, report, snapshot) ? muted('Awaiting a verified checkpoint.') : null);
+      developer.category === 'manual' ? readinessLine(developer,report) : null);
   });
   return [header(teamNames[category] ?? 'Developers', category === 'automatic' && accountScope === 'all'
     ? `${matches.length} roster entries. ${matches.filter(item => item.scheduleObservedAt).length} schedules verified from the connected automation account.`
@@ -561,6 +610,7 @@ function developerDetail(id) {
   const continuation = continuationFor(developer, report, snapshot);
   const outcome = report ? `${report.outcome} · ${report.releaseReadiness ?? 'Release readiness unknown'}` : 'No verified report';
   const progress = panel('Progress and next work', [
+    progressLine(developer),
     fields([['Latest authenticated report', report ? link(time(report.reportedAt), report.source) : 'Unavailable'], ['Reported outcome', outcome],
       ['Status evidence', status.source ? link(status.basis, status.source) : status.basis],
       ['Reported phase', report?.releaseReadiness], ['Current milestone', report?.milestone],
@@ -582,7 +632,7 @@ function developerDetail(id) {
   const recorded = developer.lastSchedulerResult;
   const expected = automationOverview(snapshot, [developer])[0]?.next;
   const schedule = developer.category === 'automatic' ? panel('Automation reporting', [
-    fields([['Hourly slot', developer.minute === null ? 'Unknown' : `:${String(developer.minute).padStart(2, '0')}${developer.scheduleObservedAt ? '' : ' · creator brief'}`],
+    fields([['Recorded minute slot', developer.minute === null ? 'Unknown' : `:${String(developer.minute).padStart(2, '0')}${developer.scheduleObservedAt ? '' : ' · creator brief'}`],
       ['Schedule timezone', developer.timezone],
       ['Configuration when checked', developer.scheduleEnabled == null ? 'Unknown' : developer.scheduleEnabled ? 'Enabled' : 'Paused'],
       ['Schedule verified', developer.scheduleObservedAt ? time(developer.scheduleObservedAt) : 'Unknown'],

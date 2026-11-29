@@ -1,0 +1,33 @@
+import { roadmapProgress } from './estimates.mjs';
+import { latestFor } from './model.mjs';
+
+// Source-bound review, not a substitute for newly authenticated reports.
+// Overall acceptance percentages are included only when explicitly stated.
+const game = 'https://github.com/hdog960/Mythwrought/blob/';
+const reviewed = Object.freeze({
+  'magic-v1': {head:'c6a8b51ce297926fda1aa7b84e51bd3959457597',path:'docs/age-of-arcana/SESSION_04.md',percent:0,detail:'0% fully qualified roadmap weights; MA0–2 partial, MA3 audit only',scope:'0/3 integration-ready'},
+  'wildlife-v1': {head:'e856cc48f21dbddafcf77064005d9c3504cb74a9',path:'docs/age-of-the-hunt/SESSION_05.md',percent:0,detail:'0% accepted; WH0–8 partial, WH9 pending',scope:'0/3 live readiness'},
+  'survival-v1': {head:'4bb2f01ab3c76e9bd32a1a9e6b66d9ea24ec1068',path:'docs/age-of-endurance/SESSION_02.md',percent:0,detail:'0% formal weighted phases; separate 12–16% engineering estimate',scope:'0/3 readiness'},
+  'gathering-v1': {head:'df9bbb481de77d58436a43043dc4220bf68f0f1d',path:'docs/age-of-harvest/SESSION_03.md',percent:null,detail:'GH0–GH3 partial; overall acceptance percentage not stated',scope:'0/3 early functional handoffs ready'},
+  'dungeon-v1': {head:'7756e26ba3e9a8287782f696f8ed7ea6192d8967',path:'docs/forgotten-depths/SESSION_29.md',percent:null,detail:'Overall roadmap acceptance not stated',scope:'204/204 authored architectural signatures; 0 final accepted architecture'}
+});
+
+export function roadmapCompletion(reports, developer, liveHead = null) {
+  const current = liveHead || developer.head;
+  const latest = latestFor(reports, developer.assignmentId);
+  const plan = roadmapProgress(reports, developer.assignmentId);
+  if (plan && latest) {
+    const total = plan.milestones.reduce((sum, m) => sum + m.effort, 0);
+    const done = plan.milestones.filter(m => m.complete);
+    const weight = done.reduce((sum,m) => sum + m.effort, 0);
+    if (Number.isFinite(total) && total > 0 && Number.isFinite(weight)) return {
+      percent: Math.min(100, Math.floor(weight / total * 100)), detail: done.length + '/' + plan.milestones.length + ' milestones · effort-weighted',
+      scope: 'Roadmap progress, not release acceptance', source: latest.source, head: latest.commit,
+      historical: !current || latest.commit !== current || developer.reportFeedState !== 'ok',
+    };
+  }
+  const item = reviewed[developer.assignmentId];
+  if (item) return {percent:item.percent,detail:item.detail,scope:item.scope,
+    source:game + item.head + '/' + item.path,head:item.head,historical:!current || item.head !== current};
+  return {percent:null,detail:'No verified complete roadmap baseline',scope:null,source:null,head:null,historical:false};
+}

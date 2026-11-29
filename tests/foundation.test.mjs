@@ -277,6 +277,8 @@ test('Developer state needs timely direct execution, an exact-commit checkpoint 
   const report = parseReport(markdown({ nextObjective: 'Integrate update', blockers: [] }), developer, source, comment);
   const snapshot = { developers: [first], reports: [report], pulls: [], directives: [], dependencies: [], checks: [],
     health: { lastAttempt: instant, lastSuccess: instant, sources: {} } };
+  assert.equal(assignmentStatus(snapshot, first, now).label, 'Status unknown');
+  report.execution = {state:'complete',observedAt:instant,evidence:url,readyToContinue:true};
   assert.equal(assignmentStatus(snapshot, first, now).label, 'Ready to continue');
   snapshot.dependencies.push({ id: 'requires-build', assignment: first.assignmentId, state: 'required', scope: 'Shared build', source: url });
   report.dependencyIds = ['requires-build'];

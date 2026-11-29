@@ -136,31 +136,37 @@ export const registry = [
   assignment('dungeon', 'manual', 'DUNGEON DEV', 'The Forgotten Depths', {
     authority: 'Verified public PR #520 and creator assignment #519', branch: 'dev/forgotten-depths-fd0-fd1-20261128', pr: 520, source: git(game, '/pull/520'),
     status: 'Execution unverified',
+    checkpointSource: { directory: 'docs/forgotten-depths', pattern: /^SESSION_(\d+)\.md$/ },
     reportSources: [ownerReport(game, 520)],
   }),
   assignment('gameplay', 'manual', 'GAMEPLAY DEV', 'Age of Integration', {
     authority: 'Verified public PR #543 and creator assignment #538', branch: 'dev/age-of-integration-20261128', pr: 543, source: git(game, '/pull/543'),
     status: 'Execution unverified',
+    checkpointSource: { directory: 'docs/age-of-integration', pattern: /^SESSION_(\d+)\.md$/ },
     reportSources: [ownerReport(game, 543)],
   }),
   assignment('survival', 'manual', 'SURVIVAL DEV', 'Age of Endurance', {
     authority: 'Verified public PR #545 and creator assignment #539', branch: 'dev/age-of-endurance-20261128', pr: 545, source: git(game, '/pull/545'),
     status: 'Execution unverified',
+    checkpointSource: { directory: 'docs/age-of-endurance', pattern: /^SESSION_(\d+)\.md$/ },
     reportSources: [ownerReport(game, 545)],
   }),
   assignment('gathering', 'manual', 'GATHERING DEV', 'Age of Harvest', {
     authority: 'Verified public PR #547 and creator assignment #540', branch: 'dev/age-of-harvest-20261128', pr: 547, source: git(game, '/pull/547'),
     status: 'Execution unverified',
+    checkpointSource: { directory: 'docs/age-of-harvest', pattern: /^SESSION_(\d+)\.md$/ },
     reportSources: [ownerReport(game, 547)],
   }),
   assignment('magic', 'manual', 'MAGIC DEV', 'Age of Arcana', {
     authority: 'Verified public PR #546 and creator assignment #541', branch: 'dev/age-of-arcana-20261128', pr: 546, source: git(game, '/pull/546'),
     status: 'Execution unverified',
+    checkpointSource: { directory: 'docs/age-of-arcana', pattern: /^SESSION_(\d+)\.md$/ },
     reportSources: [ownerReport(game, 546)],
   }),
   assignment('wildlife', 'manual', 'WILDLIFE DEV', 'Age of the Hunt', {
     authority: 'Verified public PR #544 and creator assignment #542', branch: 'dev/age-of-the-hunt-20261128', pr: 544, source: git(game, '/pull/544'),
     status: 'Execution unverified',
+    checkpointSource: { directory: 'docs/age-of-the-hunt', pattern: /^SESSION_(\d+)\.md$/ },
     reportSources: [ownerReport(game, 544)],
   }),
   assignment('resonance', 'manual', 'RESONANCE DEV', 'Resonance', {
@@ -171,6 +177,7 @@ export const registry = [
   assignment('ascension', 'manual', 'COMBAT/SKILL DEV', 'Age of Ascension', {
     authority: 'Verified public PR #537 and creator assignment #536', branch: 'dev/age-of-ascension-20261128', pr: 537, source: git(game, '/pull/537'),
     creatorPaused: true, status: 'Creator pause — integration hold',
+    checkpointSource: { directory: 'docs/age-of-ascension', pattern: /^SESSION_(\d+)\.md$/ },
     reportSources: [ownerReport(game, 537)],
   }),
   assignment('resources-materials', 'automatic', 'Resources & Materials', 'Resources & Materials', { authority: 'Personal scheduler configuration observed 2026-11-28; disabled one-time entry', minute: 3, timezone: 'America/Chicago', scheduleEnabled: false, status: 'Scheduler disabled when observed' }),
@@ -194,7 +201,7 @@ export const registry = [
     });
   }),
   assignment('floating', 'codex', 'Floating Islands', 'High-altitude terrain', {
-    authority: 'Project named in creator issue and HQ brief', source: git(game, '/issues/498'),
+    authority: 'Creator named roadmap; verified corrective Codex branch, execution unverified', branch: 'dev/codex/veilreach-corrective', source: git(game, '/tree/dev/codex/veilreach-corrective'),
   }),
   assignment('world-ascension', 'codex', 'World Ascension Developer', 'World Ascension', {
     authority: 'Creator-approved regional handoff #510', branch: 'dev/business/world-ascension-20261127',

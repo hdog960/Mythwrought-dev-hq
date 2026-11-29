@@ -42,7 +42,7 @@ export const assignmentRefreshInterval = 120000;
 export async function readLiveAssignments({ fetcher = fetch, now = Date.now, previous = null } = {}) {
   const next = { ...previous, attemptedAt: new Date(now()).toISOString(), retryAt: 0 };
   async function read(key, path, project) {
-    if (next.retryAt > now()) return;
+    if (next.retryAt > now()) { next[key] = { ...previous?.[key], state: 'unavailable' }; return; }
     try {
       const response = await fetcher(endpoint + path, {
         cache: 'no-store', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',

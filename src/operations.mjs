@@ -117,6 +117,7 @@ export function assignmentStatus(snapshot, developer, now = Date.now()) {
     if (knownSchedule && developer.scheduleEnabled === true) return status('Scheduled', 'purple', 'Scheduler configuration when checked');
     if (exactReport && latest.nextObjective && latest.blockers?.length === 0 &&
         latest.execution?.state === 'complete' && latest.execution.readyToContinue === true &&
+        now - Date.parse(latest.execution.observedAt) >= 0 && now - Date.parse(latest.execution.observedAt) <= activeWindow &&
         ['development', 'qualification'].includes(latest.outcome)) {
       return status('Ready to continue', 'green', 'Exact-commit checkpoint with a reported next objective', latest.source);
     }

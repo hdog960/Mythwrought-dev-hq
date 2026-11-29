@@ -53,7 +53,7 @@ export const approvedEnrollment=Object.freeze([]);
 // Do not turn this on merely because a publisher can authenticate.
 export const publicBoardEnabled=false;
 export function parsePublisherEvent(row,enrollment=approvedEnrollment){
- if(!isRecord(row)||!Number.isSafeInteger(row.id)||row.id<=0||
+ if(!isRecord(row)||row.user?.id===343768368||!Number.isSafeInteger(row.id)||row.id<=0||
   !isISO(row.created_at)||row.created_at!==row.updated_at||
   typeof row.body!=='string'||new TextEncoder().encode(row.body).length>12000)return null;
  const records=enrollment.filter(x=>isRecord(x)&&participants.includes(x.lane)&&Number.isSafeInteger(x.publisher)&&x.publisher>0&&Number.isSafeInteger(x.issue)&&x.issue>0);

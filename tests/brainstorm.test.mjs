@@ -103,3 +103,11 @@ test('byte capacity freezes before a large board consumes core HQ snapshot budge
  assert.equal(next.state,'capacity reached');
  assert.deepEqual(next.events,first.events);
 });
+
+test('the shared creator account cannot be enrolled as an unsigned individual publisher',async()=>{
+ const binding={lane:t.lane,publisher:343768368,issue:7};
+ const {source:unused,at:unusedAt,...data}=t;
+ const row={id:1,user:{id:343768368},issue_url:'https://api.github.com/repos/hdog960/Mythwrought-dev-hq/issues/7',html_url:'https://github.com/hdog960/Mythwrought-dev-hq/issues/7#issuecomment-1',created_at:at,updated_at:at,body:'<!-- mythwrought-brainstorm:v1 -->\n```json\n'+JSON.stringify({...data,publish:true})+'\n```'};
+ assert.equal(parsePublisherEvent(row,[binding]),null);
+ let reads=0;const board=await collectBrainstorm({enabled:true,enrollment:[binding],pages:async()=>{reads++;return {items:[row]}},observedAt:at});assert.equal(board.state,'disabled');assert.equal(reads,0);
+});

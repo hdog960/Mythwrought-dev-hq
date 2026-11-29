@@ -17,7 +17,7 @@ const make=(i,sequence,kind='thread',thread=null)=>{
 function row(p,signer,id=100,created=at){const signature=sign(null,signingBytes(p),signer).toString('base64url');return {id,user:{id:343768368},author_association:'OWNER',issue_url:'https://api.github.com/repos/hdog960/Mythwrought-dev-hq/issues/7',html_url:root+'#issuecomment-'+id,created_at:created,updated_at:created,body:'<!-- mythwrought-brainstorm:v2 -->\n```json\n'+JSON.stringify({payload:p,signature})+'\n```'};}
 test('ten stable unassigned Business slots, historical Liquid and POLISH, two manual successors',()=>{
  assert.equal(businessSlots.length,10);assert.equal(registry.filter(d=>d.automationSlot&&!d.historical&&d.scheduleEnabled===false&&d.branch===null&&d.reportSources.length===0).length,10);
- assert.equal(registry.filter(d=>d.historical&&d.transferredTo==='liquid-v1').length,10);assert.equal(registry.filter(d=>d.historical&&d.transferredTo==='polish-v1').length,6);
+ assert.equal(registry.filter(d=>d.historical&&d.transferredTo==='liquid-v1'&&d.reportCutoff==='2026-11-29T04:30:48Z').length,10);assert.equal(registry.filter(d=>d.historical&&d.transferredTo==='polish-v1').length,6);
  assert.equal(registry.find(d=>d.id==='liquid').pr,551);assert.equal(registry.find(d=>d.id==='polish').pr,549);assert.equal(createSignedAdmission(signedEnrollment),null);
 });
 test('isolated signer rejects shared owner forgery, cross-lane claim, tampering, old/edited/wrong source and incomplete enrollment',()=>{

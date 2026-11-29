@@ -18,7 +18,7 @@ export function validBoard(value){
 }
 export function validEnrollment(enrollment){
  return Array.isArray(enrollment)&&enrollment.length>0&&enrollment.length<=10&&enrollment.every(x=>isRecord(x)&&participants.includes(x.lane)&&
- Number.isSafeInteger(x.publisher)&&x.publisher>0&&Number.isSafeInteger(x.issue)&&x.issue>0)&&
+ Number.isSafeInteger(x.publisher)&&x.publisher>0&&x.publisher!==343768368&&Number.isSafeInteger(x.issue)&&x.issue>0)&&
  new Set(enrollment.map(x=>x.lane)).size===enrollment.length&&new Set(enrollment.map(x=>x.publisher)).size===enrollment.length;
 }
 const belongs=(event,enrollment)=>enrollment.some(x=>x.lane===event.lane&&new RegExp('^https://github\\.com/hdog960/Mythwrought-dev-hq/issues/'+x.issue+'#issuecomment-[1-9][0-9]*$').test(event.source));

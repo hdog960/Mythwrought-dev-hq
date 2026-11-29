@@ -194,7 +194,7 @@ export const registry = [
     return assignment(id, 'automatic', name, project, {
       authority: 'Historical creator ownership record #511; superseded by #550', source: git(game, '/issues/511'), branch: `business/liquids/${branch}`,
       historical:true, workspace:'business', transferredTo:'liquid-v1', status:'Transferred to manual LIQUID DEV; read-only history',
-      transferSource:git(game,'/issues/511#issuecomment-7250696588'),
+      transferSource:git(game,'/issues/511#issuecomment-7250696588'),reportCutoff:'2026-11-29T04:30:48Z',
       checkpointSource: { path: `docs/liquids/checkpoints/${branch}.md` },
       reportSources: [ownerReport(game, 511)],
       minute, timezone: 'America/Chicago', scheduleEnabled, scheduleObservedAt: connectedScheduleObservedAt,

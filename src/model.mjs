@@ -53,7 +53,7 @@ export function isSnapshot(data) {
   const text = value => typeof value === 'string';
   const positive = value => Number.isSafeInteger(value) && value > 0;
   const records = value => Array.isArray(value) && value.every(isRecord);
-  return nullable(data.brainstorm, value=>isRecord(value)&&value.schemaVersion===1&&['disabled','current','partial','unavailable','capacity reached'].includes(value.state)&&nullable(value.observedAt,isISO)&&Array.isArray(value.events)&&value.events.length<=5000&&Array.isArray(value.conflicts)&&value.conflicts.length<=5000&&value.conflicts.every(isId))&&
+  return nullable(data.brainstorm, value=>isRecord(value)&&value.schemaVersion===1&&['disabled','current','partial','unavailable','capacity reached','enrollment changed'].includes(value.state)&&nullable(value.observedAt,isISO)&&Array.isArray(value.events)&&value.events.length<=5000&&Array.isArray(value.conflicts)&&value.conflicts.length<=5000&&value.conflicts.every(isId))&&
     nullable(data.mainHead, isSha) && nullable(data.health.lastAttempt, isISO) &&
     nullable(data.health.lastSuccess, isISO) && nullable(data.health.nextExpected, isISO) &&
     nullable(data.schedule, value => isRecord(value) && Object.hasOwn(value, 'latest') &&

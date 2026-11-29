@@ -38,7 +38,7 @@ function legacyMetrics(assignmentId,body) {
     'magic-v1':/\b(\d{1,3})% fully qualified phase weights\b/i,
     'wildlife-v1':/\b(\d{1,3})% formally accepted\b/i,
     'survival-v1':/\b(?:formal(?: phase credit)?\s*(\d{1,3})%|(\d{1,3})% fully qualified phase weights)\b/i,
-    'gathering-v1':/\b(\d{1,3})% weighted\b/i,
+    'gathering-v1':/\b(\d{1,3})% (?:weighted|strict)\b/i,
   };
   const pattern=patterns[assignmentId];
   const matches=pattern?[...body.matchAll(new RegExp(pattern.source,'gi'))]:[];
@@ -46,11 +46,16 @@ function legacyMetrics(assignmentId,body) {
   if(['gathering-v1','gameplay-v1'].includes(assignmentId)&&/\b0 (?:full (?:weighted phases|phase weights)|completed phase weights?)\b/i.test(body))
     metrics.push({kind:'formal',percent:0,detail:'Owner checkpoint explicitly reports zero fully credited phases'});
   if(assignmentId==='builder-manual-v1'){
-    const m=body.match(/\b3B(\d+)\/360 authored,barracks(\d+)\/60,/i);
+    const m=body.match(/\b3B(\d+)\/360 authored,barracks(\d+)\/60(?=,|\s*\()/i);
     if(m&&Number(m[1])<=360&&Number(m[2])<=60){
       const scopedCounts=[{label:'3B authored',amount:Number(m[1]),target:360},{label:'Barracks authored',amount:Number(m[2]),target:60}];
       for(const [key,label,target] of [['small','Small barracks',20],['medium','Medium barracks',20],['large','Large barracks',20],['institutions','Institutions',285]]){
         const found=body.match(new RegExp('(?:^|,)'+key+'(\\d+)/'+target+'(?: authored)?(?=,|\\.|$)','i'));
+        if(found&&Number(found[1])<=target)scopedCounts.push({label:label+' authored',amount:Number(found[1]),target});
+      }
+      if(Number(m[2])===60&&/\bbarracks60\/60\s*\(20\/20 each size\)/i.test(body))for(const label of ['Small barracks','Medium barracks','Large barracks'])if(!scopedCounts.some(x=>x.label===label+' authored'))scopedCounts.push({label:label+' authored',amount:20,target:20});
+      for(const [key,label,target] of [['gatehouses','Gatehouses',60],['small gatehouses','Small gatehouses',20],['city walls','City walls',45]]){
+        const found=body.match(new RegExp('(?:^|,)'+key+'(\\d+)/'+target+'(?=,|\\.|$)','i'));
         if(found&&Number(found[1])<=target)scopedCounts.push({label:label+' authored',amount:Number(found[1]),target});
       }
       metrics.push({kind:'scope',percent:null,detail:'3B '+m[1]+'/360 authored; barracks '+m[2]+'/60 authored. Not overall catalog acceptance.',scopedCounts});

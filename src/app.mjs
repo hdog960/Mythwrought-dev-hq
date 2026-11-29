@@ -198,7 +198,7 @@ async function load(manual = false) {
     loading = false;
     refresh.removeAttribute('aria-disabled');
     renderStatus();
-    const editingLocal = activePath === 'more/ideas' || activePath === 'more/notes' || activePath === 'more/brainstorm' ||
+    const editingLocal = activePath === 'more/ideas' || activePath === 'more/notes' ||
       Boolean(main.querySelector('form[data-preferences-dirty]'));
     if (!editingLocal && (activePath === null || former?.generatedAt !== snapshot?.generatedAt || loadError !== priorError)) render();
     if (navigator.onLine && !document.hidden) void checkLiveAssignments();

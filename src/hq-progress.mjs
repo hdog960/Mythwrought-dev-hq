@@ -5,6 +5,7 @@ import { latestFor } from './model.mjs';
 // Overall acceptance percentages are included only when explicitly stated.
 const game = 'https://github.com/hdog960/Mythwrought/blob/';
 const reviewed = Object.freeze({
+  'builder-manual-v1': {head:'1241a1e98299d4a516ad54c668f83c9964f5573b',source:'https://github.com/hdog960/Mythwrought/issues/507#issuecomment-7250695002',percent:null,detail:'Session 29: 257/360 3B authored; 60/60 barracks authored',scope:'Scoped authoring, not overall catalog acceptance',scopedCounts:[{label:'3B authored',amount:257,target:360},{label:'Barracks authored',amount:60,target:60},{label:'Gatehouses authored',amount:2,target:60},{label:'City walls authored',amount:0,target:45},{label:'Institutions authored',amount:285,target:285}]},
   'magic-v1': {head:'c6a8b51ce297926fda1aa7b84e51bd3959457597',path:'docs/age-of-arcana/SESSION_04.md',percent:0,detail:'0% fully qualified roadmap weights; MA0–2 partial, MA3 audit only',scope:'0/3 integration-ready'},
   'wildlife-v1': {head:'e856cc48f21dbddafcf77064005d9c3504cb74a9',path:'docs/age-of-the-hunt/SESSION_05.md',percent:0,detail:'0% accepted; WH0–8 partial, WH9 pending',scope:'0/3 live readiness'},
   'survival-v1': {head:'4bb2f01ab3c76e9bd32a1a9e6b66d9ea24ec1068',path:'docs/age-of-endurance/SESSION_02.md',percent:0,detail:'0% formal weighted phases; separate 12–16% engineering estimate',scope:'0/3 readiness'},
@@ -32,6 +33,6 @@ export function roadmapCompletion(reports, developer, liveHead = null, checkpoin
   }
   const item = reviewed[developer.assignmentId];
   if (item) return {percent:item.percent,detail:item.detail,scope:item.scope,
-    source:game + item.head + '/' + item.path,head:item.head,historical:!current || item.head !== current};
+    source:item.source??game + item.head + '/' + item.path,head:item.head,historical:!liveHead || item.head !== liveHead,scopedCounts:item.scopedCounts??[]};
   return {percent:null,detail:'No verified complete roadmap baseline',scope:null,source:null,head:null,historical:false};
 }

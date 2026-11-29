@@ -58,3 +58,22 @@ test('disabled publishing never fetches a shared channel; future approved collec
  const proposal=proposalDraft(thread,'concept approved',at);
  assert.equal(proposal.developmentAuthorized,false);assert.equal(proposal.source,comment.html_url);
 });
+
+import {reviewFor,canExportProposal} from '../src/brainstorm-store.mjs';
+test('capacity and publisher reassignment freeze history rather than reset or reattribute',async()=>{
+ const binding={lane:t.lane,publisher:123,issue:99};
+ const {source:unused,at:unusedAt,...data}=t;
+ const comment=n=>({id:n,user:{id:123},issue_url:'https://api.github.com/repos/hdog960/Mythwrought-dev-hq/issues/99',html_url:'https://github.com/hdog960/Mythwrought-dev-hq/issues/99#issuecomment-'+n,created_at:at,updated_at:at,
+ body:'<!-- mythwrought-brainstorm:v1 -->\n```json\n'+JSON.stringify({...data,id:'idea-'+n,thread:'idea-'+n,publish:true})+'\n```'});
+ const first=mergeBoard(null,Array.from({length:5000},(_,i)=>comment(i+1)),[binding],at);
+ assert.equal(first.events.length,5000);
+ const full=mergeBoard(first,[comment(5001)],[binding],at);
+ assert.equal(full.state,'capacity reached');assert.deepEqual(full.events,first.events);assert.equal(canExportProposal(full),false);
+ let calls=0;
+ const changed=await collectBrainstorm({enabled:true,enrollment:[{...binding,publisher:124}],previous:first,observedAt:at,pages:async()=>{calls++;return {items:[]}}});
+ assert.equal(changed.state,'enrollment changed');assert.equal(calls,0);assert.deepEqual(changed.events,first.events);assert.equal(canExportProposal(changed),false);
+ const thread=displayBoard(first)[0];
+ assert.equal(reviewFor({[thread.id]:'concept approved'},thread),'unreviewed');
+ assert.equal(reviewFor({[thread.id]:{state:'concept approved',source:thread.source}},thread),'concept approved');
+ assert.equal(reviewFor({[thread.id]:{state:'concept approved',source:thread.source+'x'}},thread),'unreviewed');
+});

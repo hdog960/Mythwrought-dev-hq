@@ -81,6 +81,19 @@ with sync_playwright() as p:
     page.goto(BASE+"#more/brainstorm")
     expect(page.get_by_role("heading",name="AUTO BRAINSTORM",exact=True)).to_be_visible()
     expect(page.get_by_text("No developer discussions received.",exact=True)).to_be_visible()
+    # Test-only populated board; no production ledger or publisher changes.
+    page.evaluate("""async () => {
+      const {brainstormPage}=await import('./brainstorm-page.mjs');
+      const fixture={schemaVersion:1,state:'current',observedAt:new Date().toISOString(),events:[{id:'fixture-idea',thread:'fixture-idea',kind:'thread',lane:'water-engine',at:new Date().toISOString(),source:'https://github.com/hdog960/Mythwrought-dev-hq/issues/99#issuecomment-1',title:'Fixture concept',body:'Controlled fixture only',category:'World & Exploration',tags:['fixture']}],conflicts:[]};
+      document.querySelector('main').replaceChildren(...brainstormPage(()=>{},fixture));
+    }""")
+    expect(page.get_by_role("heading",name="Fixture concept",exact=True)).to_be_visible()
+    expect(page.get_by_role("button",name="Export roadmap proposal draft")).to_have_count(0)
+    page.get_by_label("Local creator review for Fixture concept").select_option("concept approved")
+    with page.expect_download() as download:
+        page.get_by_role("button",name="Export roadmap proposal draft").click()
+    proposal=json.loads(Path(download.value.path()).read_text())
+    assert proposal["developmentAuthorized"] is False and proposal["thread"]=="fixture-idea"
     page.goto(BASE+"#home")
     for width,height in [(440,956),(956,440),(390,844)]:
         page.set_viewport_size({"width":width,"height":height})

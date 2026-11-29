@@ -136,3 +136,13 @@ test('a newer or simultaneous work reservation invalidates readiness but retains
  reservation.observedAt=t;assert.equal(liveReadinessEvidence(developer,r,v,now),false);
  reservation.observedAt='2026-11-29T01:59:00Z';assert.equal(liveReadinessEvidence(developer,r,v,now),true);
 });
+
+test('completed barracks and next gatehouse authoring scope are not lost on checkpoint format change',()=>{
+ const builder=liveReportSources.find(x=>x.id==='builder');
+ const b={...row,issue_url:'https://api.github.com/repos/hdog960/Mythwrought/issues/507',html_url:'https://github.com/hdog960/Mythwrought/issues/507#issuecomment-1',
+ body:'MASTER BUILDER DEV / Personal SESSION 29 — material work. Candidate-specific qualification before expected-head nonforce promotion '+('b'.repeat(40))+' → '+head+' tree '+('c'.repeat(40))+'. 3B257/360 authored,barracks60/60 (20/20 each size),gatehouses2/60,small gatehouses2/20,city walls0/45,institutions285/285 authored.'};
+ const cp=projectLiveComments([b])[0];
+ const result=roadmapCompletion([],builder,head,{...cp,exactLiveHead:true});
+ assert.equal(result.percent,null);
+ assert.deepEqual(result.scopedCounts.map(x=>x.amount),[257,60,285,20,20,20,2,2,0]);
+});

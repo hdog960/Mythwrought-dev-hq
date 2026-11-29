@@ -51,3 +51,26 @@ test('signed threads, cross-lane replies, refinements and voting; replay does no
  const replay=row(p,keypairs[0].privateKey,105,later);const next=mergeBoard(first,[replay],[],later,'current',a);assert.deepEqual(next.events,first.events);
  const frozen=await collectBrainstorm({previous:first,enabled:false,admission:a,pages:async()=>{throw Error('no')},observedAt:later});assert.equal(frozen.state,'enrollment changed');assert.deepEqual(frozen.events,first.events);
 });
+
+import {createTrustedRelay} from '../scripts/brainstorm-relay.mjs';
+test('trusted relay signs only its independently read exact completed task result, never caller-supplied lane claims',async()=>{
+ const relay=fixtures.map((x,i)=>({...x,method:'trusted-relay',keyId:fixtures[0].keyId,publicKey:fixtures[0].publicKey,taskId:'private-fixture-task-'+i}));
+ const config=relay.map(({taskId,...r})=>r),admission=createSignedAdmission(config);
+ const proposal={publish:true,events:[{kind:'thread',title:'Fixture only',body:'Controlled relay proposal',category:'Other',tags:[]}]};
+ let actualTask='private-fixture-task-0',runId='private-fixture-run',resultRun=runId,completed=at,recorded='completed',truncated=false,body=proposal;
+ const readTask=async id=>({id:actualTask,run_details:{last_run:{id:runId,recorded_status:recorded,completed_at:completed},latest_result:{run_id:resultRun,completed_at:completed,content_truncated:truncated,is_failure_message:false,requires_user_action:false,content_text:'<!-- mythwrought-brainstorm-proposal:v1 -->\n```json\n'+JSON.stringify(body)+'\n```'}}});
+ const signer=createTrustedRelay({bindings:relay,privateKey:keypairs[0].privateKey,privacyKey:Buffer.alloc(32,7),readTask,clock:()=>Date.parse(later)});
+ const out=await signer.produce(slotIds[0]);assert.equal(out.length,1);assert.equal(out[0].payload.lane,slotIds[0]);
+ assert.equal(JSON.stringify(out).includes('private-fixture'),false);
+ assert.deepEqual(await signer.produce(slotIds[0]),out);
+ const comment=row(out[0].payload,keypairs[0].privateKey,301,later);
+ const wrapper=JSON.parse(comment.body.match(/\n```json\n([\s\S]*?)\n```/)[1]);
+ assert.equal(wrapper.signature,out[0].signature);assert.equal(admission.parse(comment).lane,slotIds[0]);
+ assert.deepEqual(await signer.produce(slotIds[1]),[]);
+ resultRun='wrong';assert.deepEqual(await signer.produce(slotIds[0]),[]);resultRun=runId;
+ truncated=true;assert.deepEqual(await signer.produce(slotIds[0]),[]);truncated=false;
+ recorded='in_progress';assert.deepEqual(await signer.produce(slotIds[0]),[]);recorded='completed';
+ body={...proposal,publish:false};assert.deepEqual(await signer.produce(slotIds[0]),[]);
+ body={...proposal,events:[{...proposal.events[0],lane:slotIds[1]}]};assert.deepEqual(await signer.produce(slotIds[0]),[]);
+ body={...proposal,events:[{...proposal.events[0],body:'password: private-fixture-secret'}]};assert.deepEqual(await signer.produce(slotIds[0]),[]);
+});

@@ -1,4 +1,5 @@
 import { isSha, WORKFLOW_STATES } from './model.mjs';
+import { projectLiveComments } from './live-reports.mjs';
 
 const endpoint = 'https://api.github.com/repos/hdog960/Mythwrought';
 export const liveRefreshInterval = 15 * 60_000;
@@ -39,7 +40,7 @@ export async function readLiveGitHub({ fetcher = fetch, now = Date.now } = {}) {
 
 export const assignmentRefreshInterval = 120000;
 
-export async function readLiveAssignments({ fetcher = fetch, now = Date.now, previous = null } = {}) {
+export async function readLiveAssignments({ fetcher = fetch, now = Date.now, previous = null, reportPolling = false } = {}) {
   const next = { ...previous, attemptedAt: new Date(now()).toISOString(), retryAt: 0 };
   async function read(key, path, project) {
     if (next.retryAt > now()) { next[key] = { ...previous?.[key], state: 'unavailable' }; return; }
@@ -62,18 +63,23 @@ export async function readLiveAssignments({ fetcher = fetch, now = Date.now, pre
       next[key] = { ...previous?.[key], state: 'unavailable' };
     }
   }
-  await read('pulls', '/pulls?state=open&sort=updated&direction=desc&per_page=100', data => {
+  // Two calls per foreground cycle: reports every cycle, PRs and workflows alternate.
+  // This bounds anonymous demand to the nominal 60/hour budget before backoff.
+  if (reportPolling) await read('reports', '/issues/comments?sort=updated&direction=desc&per_page=100', projectLiveComments);
+  const readPulls = !reportPolling || previous?.nextMetadata !== 'runs';
+  if (readPulls) await read('pulls', '/pulls?state=open&sort=updated&direction=desc&per_page=100', data => {
     if (!Array.isArray(data)) throw Error('Invalid PR feed');
     return data.filter(p => Number.isSafeInteger(p.number) && p.number > 0 && p.state === 'open' &&
       p.head?.repo?.full_name?.toLowerCase() === 'hdog960/mythwrought' && isSha(p.head.sha) &&
       typeof p.head.ref === 'string').map(p => ({ number: p.number, head: p.head.sha, branch: p.head.ref }));
   });
-  await read('runs', '/actions/runs?per_page=100', data => {
+  if (!reportPolling || !readPulls) await read('runs', '/actions/runs?per_page=100', data => {
     if (!Array.isArray(data?.workflow_runs)) throw Error('Invalid workflow feed');
     return data.workflow_runs.filter(r => Number.isSafeInteger(r.id) && r.id > 0 && isSha(r.head_sha) &&
       typeof r.head_branch === 'string' && r.head_repository?.full_name?.toLowerCase() === 'hdog960/mythwrought')
       .map(r => ({ id: r.id, branch: r.head_branch, head: r.head_sha, status: r.status }));
   });
+  if (reportPolling) next.nextMetadata = readPulls ? 'runs' : 'pulls';
   return next;
 }
 

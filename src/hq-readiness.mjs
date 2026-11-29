@@ -1,5 +1,6 @@
 import { freshState, handoffFrom } from './model.mjs';
 import { liveAssignmentObservation } from './live-github.mjs';
+import { liveReadinessEvidence } from './live-reports.mjs';
 
 export function continuationReadiness({snapshot,developer,report,live,online=true,cached=false,checking=false,consumed=null,now=Date.now()}) {
   const deny = reason => ({ready:false,reason});
@@ -8,6 +9,7 @@ export function continuationReadiness({snapshot,developer,report,live,online=tru
   if (checking) return deny('Refreshing live evidence');
   if (!online || cached || freshState(snapshot,now)==='Stale snapshot') return deny('Offline or stale published evidence');
   if (developer.reportFeedState!=='ok' || !developer.head || report?.commit!==developer.head) return deny('No current exact-commit report');
+  if (!liveReadinessEvidence(developer,report,live,now)) return deny('Fresh explicit owner report not confirmed in the live window');
   if (report.releaseReadiness==='fully accepted') return deny('Roadmap completed');
   if (consumed===report.reportId) return deny('Continuation already requested on this device; awaiting new report');
   if (report.execution?.state!=='complete' || report.execution.readyToContinue!==true) return deny('Developer has not explicitly reported readiness');

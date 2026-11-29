@@ -1,0 +1,45 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {registry} from '../config/sources.mjs';
+import {liveReportSources} from '../src/live-report-sources.mjs';
+import {projectLiveComments,liveReportHistory,liveReadinessEvidence,liveCheckpoint} from '../src/live-reports.mjs';
+import {readLiveAssignments} from '../src/live-github.mjs';
+const t='2026-11-29T02:00:00Z', now=Date.parse(t), head='a'.repeat(40);
+const d=liveReportSources.find(x=>x.id==='gameplay');
+const source='https://github.com/hdog960/Mythwrought/issues/538#issuecomment-1';
+const payload={schemaVersion:1,publish:true,reportId:'live-r1',developerId:d.id,assignmentId:d.assignmentId,category:d.category,sessionId:'s1',reportedAt:t,repository:d.repository,branch:d.branch,commit:head,pull:543,outcome:'development',execution:{state:'complete',observedAt:t,evidence:source,readyToContinue:true},blockers:[],nextObjective:'Next authorized work',continuation:'Continue from exact HEAD'};
+const body='<!-- mythwrought-hq-report:v1 -->\n```json\n'+JSON.stringify(payload)+'\n```';
+const row={id:1,issue_url:'https://api.github.com/repos/hdog960/Mythwrought/issues/538',html_url:source,user:{id:343768368},author_association:'OWNER',created_at:t,updated_at:t,body};
+const developer={...d,head,reportFeedState:'ok'};
+const snapshot={developers:[developer],reports:[]};
+const projected=()=>projectLiveComments([row]);
+const live=()=>({reports:{state:'ok',observedAt:t,rows:projected()},pulls:{state:'ok',observedAt:t,rows:[{number:543,branch:d.branch,head}]}});
+test('public enrollment matches collector authority and only projects approved public identities',()=>{
+ const expected=registry.filter(d=>!d.historical&&d.repository==='hdog960/Mythwrought'&&d.branch&&d.reportSources.length).map(d=>({id:d.id,assignmentId:d.assignmentId,category:d.category,repository:d.repository,branch:d.branch,pr:d.pr,reportSources:d.reportSources.map(s=>({repository:s.repository,number:s.number,publishers:s.publishers}))}));
+ assert.deepEqual(liveReportSources,expected);
+});
+test('authenticated report is admitted only for a live exact branch head; unsafe comments do not unlock',()=>{
+ assert.equal(projected().length,1);
+ const r=projected()[0].report;
+ assert.equal(r.provenance,'live-registered-public-comment');
+ assert.equal(liveReportHistory(snapshot,live(),now).length,1);
+ assert.equal(liveReadinessEvidence(developer,r,live(),now),true);
+ assert.equal(liveReadinessEvidence(developer,r,live(),now+300001),false);
+ assert.equal(liveReportHistory(snapshot,{...live(),pulls:{state:'ok',observedAt:t,rows:[]}},now).length,0);
+ for(const patch of [{user:{id:1}},{author_association:'MEMBER'},{updated_at:'2026-11-29T02:01:00Z'},{html_url:'https://example.com/'},{issue_url:'https://api.github.com/repos/hdog960/Mythwrought/issues/541'}])assert.equal(projectLiveComments([{...row,...patch}]).length,0);
+ const checkpoint=projectLiveComments([{...row,body:'Session 3 checkpoint exact HEAD '+head}])[0];
+ assert.equal(checkpoint.kind,'checkpoint');
+ const v=live();v.reports.rows.push({...checkpoint,observedAt:'2026-11-29T02:01:00Z'});
+ assert.equal(liveCheckpoint(developer,v,now).exactLiveHead,true);
+ assert.equal(liveReadinessEvidence(developer,r,v,now),false);
+});
+test('report-first alternating poll never makes more than two API calls per cycle',async()=>{
+ const calls=[];
+ const fetcher=async url=>{calls.push(url);return Response.json(url.includes('/actions/runs')?{workflow_runs:[]}:url.includes('/issues/comments')?[row]:[]);};
+ const one=await readLiveAssignments({fetcher,now:()=>now,reportPolling:true});
+ const two=await readLiveAssignments({fetcher,now:()=>now+120000,reportPolling:true,previous:one});
+ assert.equal(calls.length,4);
+ assert.match(calls[0],/issues\/comments/);assert.match(calls[1],/pulls/);
+ assert.match(calls[2],/issues\/comments/);assert.match(calls[3],/actions\/runs/);
+ assert.equal(two.reports.rows[0].kind,'report');assert.equal(two.pulls.observedAt,t);
+});

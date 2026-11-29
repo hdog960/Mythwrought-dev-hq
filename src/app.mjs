@@ -3,6 +3,7 @@ import { actions, badge, button, el, fields, header, icon, link, list, muted, pa
 import { remainingSessions, roadmapProgress } from './estimates.mjs';
 import { roadmapCompletion } from './hq-progress.mjs';
 import { continuationReadiness } from './hq-readiness.mjs';
+import { liveReportHistory, liveCheckpoint } from './live-reports.mjs';
 import { ideasPage } from './ideas.mjs';
 import { congestion, studioTimeline, summarize } from './insights.mjs';
 import { accountLabels, accountOf, assignmentStatus, automaticSlots, continuationFor, conversationURL, scopedDevelopers } from './operations.mjs';
@@ -196,11 +197,14 @@ async function load(manual = false) {
 
 async function checkLiveAssignments() {
   if (!navigator.onLine || document.hidden || checkingAssignments ||
-      Date.now() < Math.max(lastAssignmentCheck + assignmentRefreshInterval, liveAssignments?.retryAt ?? 0)) return;
+      Date.now() < Math.max(lastAssignmentCheck + assignmentRefreshInterval, liveAssignments?.retryAt ?? 0)) {
+    if(snapshot) refreshContinuationControls();
+    return;
+  }
   checkingAssignments = true;
   for (const control of main.querySelectorAll('[data-continue-assignment]')) control.disabled = true;
   lastAssignmentCheck = Date.now();
-  try { liveAssignments = await readLiveAssignments({ previous: liveAssignments }); }
+  try { liveAssignments = await readLiveAssignments({ previous: liveAssignments, reportPolling:true }); }
   finally {
     checkingAssignments = false;
     updateLiveGitHubPanels();
@@ -209,6 +213,10 @@ async function checkLiveAssignments() {
       if (developer) node.replaceWith(liveAssignmentLine(developer));
     }
     refreshContinuationControls();
+    for(const node of main.querySelectorAll('[data-live-status]')) {
+      const developer=snapshot?.developers.find(item=>item.id===node.dataset.liveStatus);
+      if(developer)node.replaceWith(statusBadge(developer));
+    }
     for (const node of main.querySelectorAll('[data-roadmap-progress]')) {
       const developer=snapshot?.developers.find(item=>item.id===node.dataset.roadmapProgress);
       if(developer) node.replaceWith(progressLine(developer));
@@ -218,7 +226,9 @@ async function checkLiveAssignments() {
 
 function liveAssignmentLine(developer) {
   const observation = liveAssignmentObservation(developer, navigator.onLine ? liveAssignments : null);
-  const node = el('div', 'muted', observation.source ? link(observation.label, observation.source) : observation.label);
+  const checkpoint = navigator.onLine ? liveCheckpoint(developer,liveAssignments) : null;
+  const node = el('div', 'muted', observation.source ? link(observation.label, observation.source) : observation.label,
+    checkpoint ? el('div','',link(checkpoint.exactLiveHead?'Live exact-HEAD checkpoint':'Recent checkpoint · HEAD not live-verified',checkpoint.source),' · ',time(checkpoint.observedAt)) : null);
   node.dataset.liveAssignment = developer.id;
   return node;
 }
@@ -253,8 +263,8 @@ function liveGitHubPanel(staleOnly = false) {
   const count = state => String(counts?.[state] ?? 'Unavailable');
   const next = lastGitHubCheck && new Date(Math.max(lastGitHubCheck + liveRefreshInterval, liveGitHub?.retryAt ?? 0)).toISOString();
   const section = panel('Live GitHub activity', [
-    muted('Foreground refresh target: two minutes. Bounded live PR and workflow feeds are separate from the snapshot. Missing rows do not establish inactivity or readiness.'),
-    fields([['Live PR feed', liveAssignments?.pulls?.state === 'ok' ? time(liveAssignments.pulls.observedAt) : 'Unavailable'], ['Live workflow feed', liveAssignments?.runs?.state === 'ok' ? time(liveAssignments.runs.observedAt) : 'Unavailable'], ['Rate-limit backoff', liveAssignments?.retryAt > Date.now() ? time(liveAssignments.retryAt) : 'None']]),
+    muted('Live developer report target: two minutes. PR and workflow observations alternate at four-minute nominal intervals to bound anonymous quota. Missing rows do not establish inactivity or readiness.'),
+    fields([['Live report feed', liveAssignments?.reports?.state === 'ok' ? time(liveAssignments.reports.observedAt) : 'Unavailable'], ['Enrolled reports in recent window', liveAssignments?.reports?.state === 'ok' ? String(liveAssignments.reports.rows.filter(r=>r.kind==='report').length) : 'Unknown'], ['Live PR feed', liveAssignments?.pulls?.state === 'ok' ? time(liveAssignments.pulls.observedAt) : 'Unavailable'], ['Live workflow feed', liveAssignments?.runs?.state === 'ok' ? time(liveAssignments.runs.observedAt) : 'Unavailable'], ['Rate-limit backoff', liveAssignments?.retryAt > Date.now() ? time(liveAssignments.retryAt) : 'None']]),
     checkingGitHub ? muted('Checking public GitHub…') : null,
     !navigator.onLine && liveGitHub ? muted('Offline. Showing the last direct check.') : null,
     liveGitHub ? fields([['Observed', time(liveGitHub.observedAt)],
@@ -295,10 +305,17 @@ function setupWorker() {
 }
 
 const developerLink = (developer, label = developer.project, klass) => link(label, '#developers/' + developer.id, klass);
-const reportFor = developer => latestFor(snapshot.reports, developer.assignmentId);
+const displayReports = () => navigator.onLine ? liveReportHistory(snapshot,liveAssignments) : snapshot.reports;
+const reportFor = developer => latestFor(displayReports(), developer.assignmentId);
 const statusBadge = developer => {
-  const { label, tone } = assignmentStatus(snapshot, developer);
-  return badge(label, tone);
+  let { label, tone } = assignmentStatus(snapshot, developer);
+  if(developer.category==='manual'&&!developer.creatorPaused&&!developer.historical){
+    const live=liveAssignmentObservation(developer,navigator.onLine?liveAssignments:null);
+    if(live.active){label='Workflow active';tone='blue';}
+    else if(label==='Ready to continue'&&!readinessFor(developer,reportFor(developer)).ready){label='Readiness unverified';tone='gold';}
+    else if(readinessFor(developer,reportFor(developer)).ready){label='Ready to continue';tone='green';}
+  }
+  const node=badge(label,tone);node.dataset.liveStatus=developer.id;return node;
 };
 const labelFor = category => categoryName[category] ?? category;
 
@@ -400,7 +417,7 @@ function readinessLine(developer, report) {
 
 function progressLine(developer) {
   const observation=liveAssignmentObservation(developer,navigator.onLine?liveAssignments:null);
-  const value=roadmapCompletion(snapshot.reports,developer,observation.head);
+  const value=roadmapCompletion(displayReports(),developer,observation.head);
   const block=el('div','hq-progress');
   block.dataset.roadmapProgress=developer.id;
   const label=value.percent===null?'Unknown':value.percent+'%';
@@ -487,7 +504,7 @@ function home() {
   const assignments = new Set(developers.map(item => item.assignmentId));
   const queue = creatorActions(snapshot, developers);
   const verified = developers.filter(reportFor).length;
-  const reports = snapshot.reports.filter(item => item.outcome === 'development' && assignments.has(item.assignmentId)).slice(-4).reverse();
+  const reports = displayReports().filter(item => item.outcome === 'development' && assignments.has(item.assignmentId)).slice(-4).reverse();
   const focusButton = button(focus ? 'Exit Focus Mode' : 'Focus Mode', () => {
     focus = !focus;
     saveLocal('focus', focus);
@@ -595,11 +612,11 @@ function regionalHandoffs(developer) {
 function developerDetail(id) {
   const developer = snapshot.developers.find(item => item.id === id);
   if (!developer) return [header('Developer unavailable', 'This assignment is missing from the published snapshot.')];
-  const reports = snapshot.reports.filter(item => item.assignmentId === developer.assignmentId).slice().reverse();
+  const reports = displayReports().filter(item => item.assignmentId === developer.assignmentId).slice().reverse();
   const report = reportFor(developer);
   const candidate = snapshot.pulls.find(pr => pr.number === developer.pr);
-  const estimate = remainingSessions(snapshot.reports, developer.assignmentId);
-  const registeredRoadmap = roadmapProgress(snapshot.reports, developer.assignmentId);
+  const estimate = remainingSessions(displayReports(), developer.assignmentId);
+  const registeredRoadmap = roadmapProgress(displayReports(), developer.assignmentId);
   const dependencies = snapshot.dependencies.filter(edge => edge.assignment === developer.assignmentId);
   const exact = Boolean(report && developer.head && report.commit === developer.head);
   const status = assignmentStatus(snapshot, developer);
@@ -783,7 +800,7 @@ function coverage() {
       badge(item.state, statusBadges[item.state])))))),
     panel('Developer coverage', rows(snapshot.developers.map(developer => {
       const confirmed = reportFor(developer);
-      const state = confirmed ? 'Connected and verified' : developer.publicCheckpoint?.preserved ? 'Last verified checkpoint' :
+      const state = confirmed ? (confirmed.provenance==='live-registered-public-comment'?'Live exact-HEAD report':'Published verified report') : developer.publicCheckpoint?.preserved ? 'Last verified checkpoint' :
         developer.publicCheckpoint ? 'Public checkpoint linked' : developer.registeredSources.length ? 'Awaiting verified report'
         : developer.status === 'Deferred per brief' ? 'Intentionally deferred' : 'Source unconfirmed';
       return row(developerLink(developer, developer.name),

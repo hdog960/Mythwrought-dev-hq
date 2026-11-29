@@ -6,7 +6,7 @@ const t='2026-11-29T02:00:00Z',now=Date.parse(t),head='a'.repeat(40),source='htt
 const dev={id:'gameplay',assignmentId:'gameplay-v1',head,repository:'hdog960/Mythwrought',branch:'dev/a',pr:543,reportFeedState:'ok',requiredGate:{head,state:'clear'}};
 const report={assignmentId:dev.assignmentId,commit:head,reportedAt:t,reportId:'r1',source,execution:{state:'complete',readyToContinue:true,observedAt:t},nextObjective:'Next',continuation:'Continue',blockers:[]};
 const snapshot={developers:[dev],reports:[report],dependencies:[],health:{lastAttempt:t,lastSuccess:t,sources:{}}};
-const live={pulls:{state:'ok',observedAt:t,rows:[{number:543,branch:'dev/a',head}]},runs:{state:'ok',observedAt:t,rows:[]}};
+const live={pulls:{state:'ok',observedAt:t,rows:[{number:543,branch:'dev/a',head}]},runs:{state:'ok',observedAt:t,rows:[]},reports:{state:'ok',observedAt:t,rows:[{kind:'report',report}]}};
 test('readiness requires a positive attestation and rejects repeat clicks, active jobs and stale or changed evidence',()=>{
  const opts={snapshot,developer:dev,report,live,now};
  assert.equal(continuationReadiness(opts).ready,true);

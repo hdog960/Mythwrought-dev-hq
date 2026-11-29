@@ -23,7 +23,7 @@ export function roadmapCompletion(reports, developer, liveHead = null) {
     if (Number.isFinite(total) && total > 0 && Number.isFinite(weight)) return {
       percent: Math.min(100, Math.floor(weight / total * 100)), detail: done.length + '/' + plan.milestones.length + ' milestones · effort-weighted',
       scope: 'Roadmap progress, not release acceptance', source: latest.source, head: latest.commit,
-      historical: !current || latest.commit !== current || developer.reportFeedState !== 'ok',
+      historical: !current || latest.commit !== current || (developer.reportFeedState !== 'ok' && latest.provenance !== 'live-registered-public-comment'),
     };
   }
   const item = reviewed[developer.assignmentId];

@@ -23,4 +23,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: node --check src/app.mjs && node --check src/live-github.mjs && node --check scripts/report.mjs && node --test tests/live-command.test.mjs tests/live-and-handoff.test.mjs tests/foundation.test.mjs tests/hq-command-progress.test.mjs
+      - run: node --check src/app.mjs && node --check src/live-github.mjs && node --check scripts/report.mjs && node --test tests/live-command.test.mjs tests/live-and-handoff.test.mjs tests/foundation.test.mjs tests/hq-command-progress.test.mjs tests/live-reports.test.mjs

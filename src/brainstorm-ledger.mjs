@@ -3,15 +3,19 @@ import { publicText } from './report-contract.mjs';
 
 // The ten existing Business automation slots; no private scheduler IDs.
 // Logical lane validation is NOT independent authentication of an author.
-export const participants=Object.freeze(['water-engine','lava-physics','acid-physics','amber-sap-physics','liquid-resonance-physics','water-world','lava-world','acid-world','amber-sap-world','liquid-resonance-world']);
+import {slotIds,historicalLaneIds,slotForLane} from './business-slots.mjs';
+export const participants=slotIds;
 export const categories=Object.freeze(['World & Exploration','Progression & Crafting','Combat & Skills','Creatures & Ecology','Dungeons & Discovery','Magic & Lore','Quality of Life','Other']);
 const kinds=['thread','reply','vote','refinement'];
 const content=(v,max)=>typeof v==='string'&&publicText(v,max)!==null;
-const base=['id','kind','lane','at','thread','source'];
+const base=['id','kind','lane','at','thread','source','auth'];
+const hex64=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
+function validAuth(v){return isRecord(v)&&Object.keys(v).length===6&&['isolated-lane','trusted-relay'].includes(v.method)&&isId(v.keyId)&&hex64(v.runDigest)&&hex64(v.payloadDigest)&&Number.isSafeInteger(v.sequence)&&v.sequence>=0&&isISO(v.attestedAt);}
 const fields={thread:[...base,'title','body','category','tags'],reply:[...base,'parent','body'],refinement:[...base,'parent','body'],vote:[...base,'stance']};
 export function validateEvent(e){
  if(!isRecord(e)||!kinds.includes(e.kind)||!Object.keys(e).every(k=>fields[e.kind].includes(k))||
- !isId(e.id)||!participants.includes(e.lane)||!isISO(e.at)||!isId(e.thread)||
+ !isId(e.id)||![...participants,...historicalLaneIds].includes(e.lane)||!isISO(e.at)||!isId(e.thread)||
+ (Object.hasOwn(e,'auth')&&(!participants.includes(e.lane)||!validAuth(e.auth)))||
  !sourceLink(e.source)||!e.source.startsWith('https://github.com/hdog960/Mythwrought-dev-hq/'))return false;
  if(e.kind==='thread')return e.id===e.thread&&content(e.title,120)&&content(e.body,3000)&&categories.includes(e.category)&&
   Array.isArray(e.tags)&&e.tags.length<=8&&e.tags.every(t=>content(t,40));
@@ -32,7 +36,7 @@ export function projectBoard(events){
    const parent=replies.get(e.parent);
    if(e.parent!==t.id&&(!parent||parent.thread!==t.id||Date.parse(parent.at)>Date.parse(e.at)))continue;
    replies.set(e.id,e);t.replies.push(e);
-  }else t.votes.set(e.lane,e);
+  }else t.votes.set(slotForLane(e.lane),e);
   if(Date.parse(e.at)>Date.parse(t.lastAt))t.lastAt=e.at;
  }
  return [...threads.values()].map(t=>({...t,votes:[...t.votes.values()],support:[...t.votes.values()].filter(v=>v.stance==='support').length,
@@ -63,7 +67,7 @@ export function parsePublisherEvent(row,enrollment=approvedEnrollment){
  if(match.length!==1)return null;
  let value;try{value=JSON.parse(match[0][1]);}catch{return null;}
  if(!isRecord(value)||value.publish!==true||value.lane!==binding.lane||
-  Object.hasOwn(value,'source')||Object.hasOwn(value,'at'))return null;
+  Object.hasOwn(value,'source')||Object.hasOwn(value,'at')||Object.hasOwn(value,'auth'))return null;
  const {publish,...rest}=value;
  const event={...rest,at:row.created_at,source};
  return validateEvent(event)?event:null;

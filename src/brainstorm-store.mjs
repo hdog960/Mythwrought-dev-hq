@@ -23,24 +23,26 @@ export function validEnrollment(enrollment){
 }
 const belongs=(event,enrollment)=>enrollment.some(x=>x.lane===event.lane&&new RegExp('^https://github\\.com/hdog960/Mythwrought-dev-hq/issues/'+x.issue+'#issuecomment-[1-9][0-9]*$').test(event.source));
 const equal=(a,b)=>JSON.stringify(Object.fromEntries(keys(a).sort().map(k=>[k,a[k]])))===JSON.stringify(Object.fromEntries(keys(b).sort().map(k=>[k,b[k]])));
-export function mergeBoard(previous,rows,enrollment,observedAt,state='current'){
- if(!validEnrollment(enrollment)||!isISO(observedAt)||!Array.isArray(rows)||!['current','partial','unavailable'].includes(state))throw Error('Invalid board collection boundary');
+export function mergeBoard(previous,rows,enrollment,observedAt,state='current',admission=null){
+ if((!admission&&!validEnrollment(enrollment))||!isISO(observedAt)||!Array.isArray(rows)||!['current','partial','unavailable'].includes(state))throw Error('Invalid board collection boundary');
  const prior=validBoard(previous)?previous:emptyBoard();
- const binding=bindingKey(enrollment);
+ const binding=admission?.binding??bindingKey(enrollment);
  // Stop admission on reassignment or capacity until an explicitly reviewed
  // archive/migration. Keep earlier public-consented records as history.
  if(frozen(prior.state))return prior;
  if((prior.events.length||prior.conflicts.length)&&prior.binding!==binding)return {...prior,state:'enrollment changed',observedAt};
- const byId=new Map(prior.events.filter(e=>belongs(e,enrollment)).map(e=>[e.id,e]));
+ const byId=new Map(prior.events.filter(e=>admission?admission.belongs(e):belongs(e,enrollment)).map(e=>[e.id,e]));
  const conflicts=new Set(prior.conflicts);
  const bySource=new Map([...byId.values()].map(e=>[e.source,e.id]));
- for(const row of rows){
-  const next=parsePublisherEvent(row,enrollment);
+ for(const row of [...rows].sort((a,b)=>Date.parse(a?.created_at)-Date.parse(b?.created_at)||a?.id-b?.id)){
+  const next=admission?admission.parse(row):parsePublisherEvent(row,enrollment);
   if(!next)continue;
   const priorId=bySource.get(next.source);
   if(priorId&&priorId!==next.id){conflicts.add(priorId);conflicts.add(next.id);byId.delete(priorId);byId.delete(next.id);continue;}
   if(conflicts.has(next.id))continue;
   const old=byId.get(next.id);
+  // The same valid signed contribution copied to a new owner comment is a replay, not a second vote or a conflicting message.
+  if(old?.auth&&next.auth&&old.auth.payloadDigest===next.auth.payloadDigest)continue;
   if(old&&!equal(old,next)){byId.delete(next.id);conflicts.add(next.id);continue;}
   byId.set(next.id,next);bySource.set(next.source,next.id);
  }
@@ -56,18 +58,18 @@ export function mergeBoard(previous,rows,enrollment,observedAt,state='current'){
 export function displayBoard(value){
  return validBoard(value)?projectBoard(value.events):[];
 }
-export async function collectBrainstorm({previous,pages,observedAt,enrollment=approvedEnrollment,enabled=publicBoardEnabled}){
- if(!enabled||!validEnrollment(enrollment))return emptyBoard();
+export async function collectBrainstorm({previous,pages,observedAt,enrollment=approvedEnrollment,enabled=publicBoardEnabled,admission=null}){
+ if(!enabled||(!admission&&!validEnrollment(enrollment)))return validBoard(previous)&&(previous.events.length||previous.conflicts.length)?{...previous,state:'enrollment changed'}:emptyBoard();
  if(validBoard(previous)){
   if(frozen(previous.state))return previous;
-  if((previous.events.length||previous.conflicts.length)&&previous.binding!==bindingKey(enrollment))return {...previous,state:'enrollment changed',observedAt};
+  if((previous.events.length||previous.conflicts.length)&&previous.binding!==(admission?.binding??bindingKey(enrollment)))return {...previous,state:'enrollment changed',observedAt};
  }
- const issues=[...new Set(enrollment.map(x=>x.issue))];
+ const issues=admission?.issues??[...new Set(enrollment.map(x=>x.issue))];
  const results=await Promise.allSettled(issues.map(n=>pages('/repos/hdog960/Mythwrought-dev-hq/issues/'+n+'/comments',{maxPages:3})));
  const rows=results.flatMap(r=>r.status==='fulfilled'&&Array.isArray(r.value?.items)?r.value.items:[]);
  const available=results.filter(r=>r.status==='fulfilled'&&Array.isArray(r.value?.items)).length;
  const state=available===0?'unavailable':available!==issues.length||results.some(r=>r.value?.limited)?'partial':'current';
- return mergeBoard(previous,rows,enrollment,observedAt,state);
+ return mergeBoard(previous,rows,enrollment,observedAt,state,admission);
 }
 export function proposalDraft(thread,review,now=new Date().toISOString()){
  if(review!=='concept approved'||!thread||!validateEvent(Object.fromEntries(['id','kind','lane','at','thread','source','title','body','category','tags'].map(k=>[k,thread[k]])))||!isISO(now))return null;

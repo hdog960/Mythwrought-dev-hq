@@ -6,6 +6,8 @@ import { collectHandoffs, collectOwnership, readCheckpoint, readCreatorReleaseRe
 import { qualificationInventory, reconcileQualification, requiredChecks } from './qualification.mjs';
 import { branchEvidence } from './branch-evidence.mjs';
 import { collectBrainstorm } from '../src/brainstorm-store.mjs';
+import {createSignedAdmission} from './brainstorm-auth.mjs';
+import {signedEnrollment} from '../config/brainstorm-auth.mjs';
 import { matchProduction, observeProduction } from './publication.mjs';
 import { inspectChangeScope } from './scope.mjs';
 export { publicVersion } from './publication.mjs';
@@ -414,7 +416,8 @@ export async function collect({ previous, state, token, fetcher = fetch, now = n
     else if (records.some(record => !record.head)) mark('handoffs', 'partial', 'Some receiving regional refs could not be verified');
     return records;
   });
-  const brainstorm=await collectBrainstorm({previous:previous?.brainstorm,pages,observedAt:attemptedAt});
+  const admission=createSignedAdmission(signedEnrollment);
+  const brainstorm=await collectBrainstorm({previous:previous?.brainstorm,pages,observedAt:attemptedAt,admission});
   const snapshot = { schemaVersion: SNAPSHOT_VERSION, generatedAt: attemptedAt, health, brainstorm,
     mainHead: head, developers: developers.map(item => {
       const statuses = feedResults.get(item.assignmentId);

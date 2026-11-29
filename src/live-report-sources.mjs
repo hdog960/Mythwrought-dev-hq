@@ -312,16 +312,23 @@ export const liveReportSources = [
     ]
   },
   {
-    "id": "water-engine",
-    "assignmentId": "water-engine-v1",
-    "category": "automatic",
+    "id": "liquid",
+    "assignmentId": "liquid-v1",
+    "category": "manual",
     "repository": "hdog960/Mythwrought",
-    "branch": "business/liquids/water-core",
-    "pr": null,
+    "branch": "dev/liquid-unified-completion",
+    "pr": 551,
     "reportSources": [
       {
         "repository": "hdog960/Mythwrought",
-        "number": 511,
+        "number": 551,
+        "publishers": [
+          343768368
+        ]
+      },
+      {
+        "repository": "hdog960/Mythwrought",
+        "number": 550,
         "publishers": [
           343768368
         ]
@@ -329,152 +336,23 @@ export const liveReportSources = [
     ]
   },
   {
-    "id": "lava-physics",
-    "assignmentId": "lava-physics-v1",
-    "category": "automatic",
+    "id": "polish",
+    "assignmentId": "polish-v1",
+    "category": "manual",
     "repository": "hdog960/Mythwrought",
-    "branch": "business/liquids/lava-physics",
-    "pr": null,
+    "branch": "dev/polish-unified-completion",
+    "pr": 549,
     "reportSources": [
       {
         "repository": "hdog960/Mythwrought",
-        "number": 511,
+        "number": 549,
         "publishers": [
           343768368
         ]
-      }
-    ]
-  },
-  {
-    "id": "acid-physics",
-    "assignmentId": "acid-physics-v1",
-    "category": "automatic",
-    "repository": "hdog960/Mythwrought",
-    "branch": "business/liquids/acid-physics",
-    "pr": null,
-    "reportSources": [
+      },
       {
         "repository": "hdog960/Mythwrought",
-        "number": 511,
-        "publishers": [
-          343768368
-        ]
-      }
-    ]
-  },
-  {
-    "id": "amber-sap-physics",
-    "assignmentId": "amber-sap-physics-v1",
-    "category": "automatic",
-    "repository": "hdog960/Mythwrought",
-    "branch": "business/liquids/amber-sap-physics",
-    "pr": null,
-    "reportSources": [
-      {
-        "repository": "hdog960/Mythwrought",
-        "number": 511,
-        "publishers": [
-          343768368
-        ]
-      }
-    ]
-  },
-  {
-    "id": "liquid-resonance-physics",
-    "assignmentId": "liquid-resonance-physics-v1",
-    "category": "automatic",
-    "repository": "hdog960/Mythwrought",
-    "branch": "business/liquids/resonance-physics",
-    "pr": null,
-    "reportSources": [
-      {
-        "repository": "hdog960/Mythwrought",
-        "number": 511,
-        "publishers": [
-          343768368
-        ]
-      }
-    ]
-  },
-  {
-    "id": "water-world",
-    "assignmentId": "water-world-v1",
-    "category": "automatic",
-    "repository": "hdog960/Mythwrought",
-    "branch": "business/liquids/water-content",
-    "pr": null,
-    "reportSources": [
-      {
-        "repository": "hdog960/Mythwrought",
-        "number": 511,
-        "publishers": [
-          343768368
-        ]
-      }
-    ]
-  },
-  {
-    "id": "lava-world",
-    "assignmentId": "lava-world-v1",
-    "category": "automatic",
-    "repository": "hdog960/Mythwrought",
-    "branch": "business/liquids/lava-content",
-    "pr": null,
-    "reportSources": [
-      {
-        "repository": "hdog960/Mythwrought",
-        "number": 511,
-        "publishers": [
-          343768368
-        ]
-      }
-    ]
-  },
-  {
-    "id": "acid-world",
-    "assignmentId": "acid-world-v1",
-    "category": "automatic",
-    "repository": "hdog960/Mythwrought",
-    "branch": "business/liquids/acid-content",
-    "pr": null,
-    "reportSources": [
-      {
-        "repository": "hdog960/Mythwrought",
-        "number": 511,
-        "publishers": [
-          343768368
-        ]
-      }
-    ]
-  },
-  {
-    "id": "amber-sap-world",
-    "assignmentId": "amber-sap-world-v1",
-    "category": "automatic",
-    "repository": "hdog960/Mythwrought",
-    "branch": "business/liquids/amber-sap-content",
-    "pr": null,
-    "reportSources": [
-      {
-        "repository": "hdog960/Mythwrought",
-        "number": 511,
-        "publishers": [
-          343768368
-        ]
-      }
-    ]
-  },
-  {
-    "id": "liquid-resonance-world",
-    "assignmentId": "liquid-resonance-world-v1",
-    "category": "automatic",
-    "repository": "hdog960/Mythwrought",
-    "branch": "business/liquids/resonance-content",
-    "pr": null,
-    "reportSources": [
-      {
-        "repository": "hdog960/Mythwrought",
-        "number": 511,
+        "number": 548,
         "publishers": [
           343768368
         ]

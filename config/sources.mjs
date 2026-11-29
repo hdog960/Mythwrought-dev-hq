@@ -1,3 +1,4 @@
+import {businessSlots,businessRosterSource,businessObservedAt} from '../src/business-slots.mjs';
 export const game = 'hdog960/Mythwrought';
 export const hq = 'hdog960/Mythwrought-dev-hq';
 export const productionURL = 'https://hdog960.github.io/Mythwrought/';
@@ -191,8 +192,9 @@ export const registry = [
     const exclusiveScopes = id === 'water-engine' ? ['liquids-shared-simulation', 'water-physics'] :
       id === 'water-world' ? ['liquids-shared-presentation', branch] : [branch];
     return assignment(id, 'automatic', name, project, {
-      authority: 'Creator ownership record #511', source: git(game, '/issues/511'), branch: `business/liquids/${branch}`,
-      ownershipSource: { ...liquidOwnership, owner: name.split(' — ')[0], exclusiveScopes },
+      authority: 'Historical creator ownership record #511; superseded by #550', source: git(game, '/issues/511'), branch: `business/liquids/${branch}`,
+      historical:true, workspace:'business', transferredTo:'liquid-v1', status:'Transferred to manual LIQUID DEV; read-only history',
+      transferSource:git(game,'/issues/511#issuecomment-7250696588'),
       checkpointSource: { path: `docs/liquids/checkpoints/${branch}.md` },
       reportSources: [ownerReport(game, 511)],
       minute, timezone: 'America/Chicago', scheduleEnabled, scheduleObservedAt: connectedScheduleObservedAt,
@@ -200,6 +202,24 @@ export const registry = [
       lastSchedulerResult: completedAt ? { completedAt, needsCreatorAction, observedAt: connectedRunObservedAt,
         publicOutput: commit ? git(game, `/commit/${commit}`) : null } : null,
     });
+  }),
+  ...businessSlots.filter(slot=>slot.polish).map(slot=>assignment('historical-polish-'+slot.polish,'automatic',slot.lastRole,'Historical POLISH package',{
+    historical:true,workspace:'business',transferredTo:'polish-v1',status:'Transferred to manual POLISH DEV; read-only history',
+    authority:'Creator #535 transfer to #548',source:git(game,'/issues/535'),
+    transferSource:git(game,'/issues/535#issuecomment-7250427319'),branch:`dev/business/polish-${slot.polish}-20261128`,
+  })),
+  ...businessSlots.map(slot=>assignment(slot.id,'automatic','Business :'+String(slot.minute).padStart(2,'0'),'Unassigned automation slot',{
+    authority:'Business workspace verified roster; no game package assigned',source:businessRosterSource,workspace:'business',
+    status:'Paused; no current development assignment',minute:slot.minute,timezone:'America/Chicago',scheduleEnabled:false,
+    scheduleObservedAt:businessObservedAt,scheduleKind:'recurring',lastRole:slot.lastRole,automationSlot:true,
+  })),
+  assignment('liquid','manual','LIQUID DEV','Age of Liquids',{
+    authority:'Creator transfer #550; successor PR551',source:git(game,'/issues/550'),branch:'dev/liquid-unified-completion',pr:551,workspace:'personal',
+    reportSources:[ownerReport(game,551),ownerReport(game,550)],status:'Execution unverified',
+  }),
+  assignment('polish','manual','POLISH DEV','The Living World',{
+    authority:'Creator transfer #548; successor PR549',source:git(game,'/issues/548'),branch:'dev/polish-unified-completion',pr:549,workspace:'personal',
+    reportSources:[ownerReport(game,549),ownerReport(game,548)],status:'Execution unverified',
   }),
   assignment('floating', 'codex', 'Floating Islands', 'High-altitude terrain', {
     authority: 'Creator named roadmap; verified corrective Codex branch, execution unverified', branch: 'dev/codex/veilreach-corrective', source: git(game, '/tree/dev/codex/veilreach-corrective'),

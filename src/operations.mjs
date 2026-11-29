@@ -11,7 +11,7 @@ export const workLabels = {
 export const workflowLabels = { queued: 'Queued', in_progress: 'Running', waiting: 'Waiting' };
 
 export function accountOf(developer, labels) {
-  const label = developer.ownership?.workspace ?? labels?.[developer.id];
+  const label = developer.ownership?.workspace ?? developer.workspace ?? labels?.[developer.id];
   return label && Object.hasOwn(accountLabels, label) ? label : 'unclassified';
 }
 

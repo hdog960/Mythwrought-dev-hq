@@ -1,0 +1,21 @@
+name: HQ authentication contract
+on:
+  pull_request:
+    branches: [main]
+    paths: ['src/**','config/**','scripts/**','tests/**','.github/workflows/hq-auth-contract.yml']
+permissions:
+  contents: read
+jobs:
+  focused:
+    if: github.head_ref == 'dev/hq-brainstorm-authentication-20261129'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --check scripts/collect.mjs && node --check src/app.mjs && node --test tests/brainstorm-auth.test.mjs tests/brainstorm.test.mjs tests/live-reports.test.mjs

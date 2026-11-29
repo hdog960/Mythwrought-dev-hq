@@ -4,6 +4,7 @@ import { createGitHub } from './github.mjs';
 import { appendReports, parseReport, publicText, reportKey } from './report.mjs';
 import { collectHandoffs, collectOwnership, readCheckpoint, readCreatorReleaseRecord } from './checkpoints.mjs';
 import { qualificationInventory, reconcileQualification, requiredChecks } from './qualification.mjs';
+import { branchEvidence } from './branch-evidence.mjs';
 import { matchProduction, observeProduction } from './publication.mjs';
 import { inspectChangeScope } from './scope.mjs';
 export { publicVersion } from './publication.mjs';
@@ -316,6 +317,16 @@ export async function collect({ previous, state, token, fetcher = fetch, now = n
     return result;
   });
 
+  // Branch-only manual owner: observe existing GitHub evidence, never infer
+  // that no required contexts means creator qualification is complete.
+  const branchEvidenceByAssignment = new Map();
+  const builder=developers.find(d=>d.id==='builder'&&d.head&&!d.pr);
+  if(builder){
+    try{
+      const inventory=await qualificationInventory(builder.head,pages);
+      branchEvidenceByAssignment.set(builder.assignmentId,branchEvidence(builder,inventory,attemptedAt));
+    }catch{/* absence is unavailable, not a clear gate */}
+  }
   const requiredGates = new Map();
   const checks = await preserve('checks', [], async () => {
     const contexts = new Map();
@@ -411,7 +422,7 @@ export async function collect({ previous, state, token, fetcher = fetch, now = n
         publicCheckpoint: checkpoints.get(item.assignmentId) ?? null,
         changeScope: ownership.get(item.assignmentId)?.source === registeredOwnership.get(item.assignmentId)?.source ?
           scopes.get(item.assignmentId) ?? null : null,
-        review: reviews.get(item.pr) ?? null, requiredGate: requiredGates.get(item.assignmentId) ?? null };
+        review: reviews.get(item.pr) ?? null, branchQualification: branchEvidenceByAssignment.get(item.assignmentId) ?? null, requiredGate: requiredGates.get(item.assignmentId) ?? null };
     }),
     pulls, issues, workflows, workflowLoad: activeWorkflowLoad, checks, releases, deployments, production, publication, releaseRecords, schedule,
     reports, directives: activeDirectives, dependencies, handoffs };

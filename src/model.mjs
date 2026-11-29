@@ -68,6 +68,9 @@ export function isSnapshot(data) {
         nullable(value.preserved, preserved => typeof preserved === 'boolean')) &&
       nullable(item.review, value => isRecord(value) && isSha(value.head) && sourceLink(value.source) &&
         (value.requested === null || (Number.isSafeInteger(value.requested) && value.requested >= 0))) &&
+      nullable(item.branchQualification, value=>isRecord(value)&&isSha(value.head)&&isISO(value.observedAt)&&sourceLink(value.source)&&
+        ['failure observed','pending observed','coverage unavailable','no checks observed','results observed; creator gate unverified'].includes(value.state)&&
+        [value.checkCount,value.statusCount].every(n=>Number.isSafeInteger(n)&&n>=0))&&
       nullable(item.requiredGate, value => isRecord(value) && isSha(value.head) &&
         ['failed', 'pending', 'clear', 'unavailable'].includes(value.state) && sourceLink(value.source)) &&
       nullable(item.changeScope, value => isRecord(value) && isSha(value.head) && isSha(value.base) && sourceLink(value.source) &&

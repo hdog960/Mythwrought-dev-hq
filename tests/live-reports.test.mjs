@@ -103,3 +103,25 @@ test('new material checkpoint formats retain exact official HEAD and scoped auth
  assert.equal(g.head,head);assert.equal(g.metrics[0].percent,0);
  assert.equal(projectLiveComments([{...b,body:'Session26 Personal Master reservation: exact HEAD '+head}]).length,0);
 });
+
+import {liveProgressCheckpoint} from '../src/live-reports.mjs';
+import {branchEvidence} from '../scripts/branch-evidence.mjs';
+test('same-head progress survives newer coordination without promoting readiness',()=>{
+ const gh=liveReportSources.find(x=>x.id==='gathering');
+ const comment={...row,issue_url:'https://api.github.com/repos/hdog960/Mythwrought/issues/540',html_url:'https://github.com/hdog960/Mythwrought/issues/540#issuecomment-1',body:'Session11 substantive checkpoint — Official #547 exact HEAD'+head+', parent'+('b'.repeat(40))+'. GH0–GH8 partial, strict0/3 functional and 0% weighted.'};
+ const cp=projectLiveComments([comment])[0];
+ assert.equal(cp.head,head);assert.equal(cp.metrics[0].percent,0);
+ const next={...cp,head:null,metrics:[],observedAt:'2026-11-29T02:01:00Z'};
+ const data={reports:{state:'ok',observedAt:t,rows:[cp,next]},pulls:{state:'ok',observedAt:t,rows:[{number:547,branch:gh.branch,head}]}};
+ assert.equal(liveCheckpoint(gh,data,now+60000).exactLiveHead,false);
+ assert.equal(liveProgressCheckpoint(gh,data,now+60000).head,head);
+ assert.equal(liveProgressCheckpoint(gh,data,now+60000).metrics[0].percent,0);
+});
+test('branch-only evidence never claims a clear creator gate',()=>{
+ const empty={status:'fulfilled',value:{items:[],limited:false}};
+ const d={head};
+ assert.equal(branchEvidence(d,[empty,empty],t).state,'no checks observed');
+ assert.equal(branchEvidence(d,[empty,{status:'rejected'}],t).state,'coverage unavailable');
+ const pass={status:'fulfilled',value:{items:[{head_sha:head,status:'completed',conclusion:'success'}],limited:false}};
+ assert.equal(branchEvidence(d,[pass,empty],t).state,'results observed; creator gate unverified');
+});

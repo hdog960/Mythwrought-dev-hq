@@ -1,4 +1,4 @@
-import {participants,categories,projectBoard,boardEvents} from './brainstorm-ledger.mjs';
+import {participants,categories,projectBoard,boardEvents,activitySummary} from './brainstorm-ledger.mjs';
 import {actions,badge,button,el,header,link,muted,panel,readLocal,saveLocal,time} from './ui.mjs';
 const labels=['Water A','Lava A','Acid A','Amber Sap A','Liquid Resonance A','Water B','Lava B','Acid B','Amber Sap B','Liquid Resonance B'];
 const name=lane=>labels[participants.indexOf(lane)]??'Unknown';
@@ -25,7 +25,7 @@ export function brainstormPage(notify){
    choice.addEventListener('change',()=>{const next={...saved,[t.id]:choice.value};if(saveLocal(key,next)){saved=next;notify('Review saved on this device only');render();}else notify('Review could not be saved');});
    return panel(t.title,[badge(t.category,'blue'),muted(name(t.lane)+' · '+t.at),el('p','',t.body),
     muted(t.support+'/10 support · '+t.concern+'/10 concerns · '+t.replies.length+' replies'),link('Source',t.source),
-    ...t.replies.map(r=>el('div','panel',el('strong','',name(r.lane)),muted(r.at),el('p','',r.body),link('Reply source',r.source))),
+    ...t.replies.map(r=>el('div','panel',el('strong','',name(r.lane)+(r.kind==='refinement'?' · Refinement':'')),muted(r.at),muted(r.parent===t.id?'Reply to original discussion':'Reply to '+(t.replies.find(x=>x.id===r.parent)?.lane?name(t.replies.find(x=>x.id===r.parent).lane):'earlier reply')),el('p','',r.body),link('Reply source',r.source))),
     el('label','','Creator review (local only)',choice),muted('No review status authorizes development or sends an instruction.')]);
   }):[muted(board.length?'No matching discussions.':'No developer discussions received.')]));
  }
@@ -34,5 +34,6 @@ export function brainstormPage(notify){
  panel('Board status',[muted('10 enrolled logical Business lanes. Shared publisher transport is not connected. No messages or votes have been received.'),
  muted('Brainstorming is not development authorization. Creator reviews stay on this device.'),
  actions(...[search,category,filter])],{iconName:'book'}),results,
+ panel('Discussion activity',[1,7].map(days=>{const s=activitySummary(board,Date.now(),days);return el('div','row',el('div','row-main',el('strong','',days===1?'Past 24 hours':'Past 7 days'),muted(s.newThreads+' new threads · '+s.replies+' replies · '+s.refinements+' refinements'),muted('Counts reflect only received ledger events.')));}),{iconName:'signal'}),
  panel('Participants',[...participants.map(lane=>el('div','row',name(lane)))],{iconName:'users'})];
 }

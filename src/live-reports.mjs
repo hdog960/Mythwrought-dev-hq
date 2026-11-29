@@ -10,12 +10,18 @@ const shaPattern='([a-f0-9]{40})';
 
 // Narrow legacy parsing of known, explicit checkpoint wording. No execution
 // attestation or new release authority is synthesized from free-form prose.
-function legacyHead(body) {
+function legacyHead(body, assignment) {
   const intro=body.slice(0,2000);
   const promotions=[
     ...intro.matchAll(new RegExp('(?:expected-head nonforce promotion|branch promoted nonforce expected-head from|promoted official branch expected-head nonforce from)\\s*'+shaPattern+'\\s*(?:→|to)\\s*'+shaPattern+'\\s+tree','gi')),
   ].map(m=>m[2].toLowerCase());
   if(promotions.length)return new Set(promotions).size===1?promotions[0]:null;
+  // Prefer an explicit official PR identity; a detached candidate HEAD must not
+  // eclipse the unchanged official commit. Require the enrolled PR number.
+  if(assignment?.pr){
+    const official=[...intro.matchAll(new RegExp('(?:official (?:draft )?PR|official #)'+assignment.pr+'(?: (?:and candidate remain|remains))?\\s*(?:exact\\s*)?(?:HEAD\\s*)?'+shaPattern,'gi'))].map(m=>m[1].toLowerCase());
+    if(official.length)return new Set(official).size===1?official[0]:null;
+  }
   const matches=[...intro.matchAll(/\b(?:exact\s+)?(?:official\s+)?HEAD\s*[:=]?\s*([a-f0-9]{40})\b/gi),
     ...intro.matchAll(/\bofficial (?:draft )?PR\d+ (?:and candidate remain|remains) exact\s*([a-f0-9]{40})\b/gi),
     ...body.matchAll(/\bofficial branch and PR\d+ readback exact\s*([a-f0-9]{40})\b/gi),
@@ -31,11 +37,12 @@ function legacyMetrics(assignmentId,body) {
   const patterns={
     'magic-v1':/\b(\d{1,3})% fully qualified phase weights\b/i,
     'wildlife-v1':/\b(\d{1,3})% formally accepted\b/i,
-    'survival-v1':/\bformal(?: phase credit)?\s*(\d{1,3})%/i,
+    'survival-v1':/\b(?:formal(?: phase credit)?\s*(\d{1,3})%|(\d{1,3})% fully qualified phase weights)\b/i,
+    'gathering-v1':/\b(\d{1,3})% weighted\b/i,
   };
   const pattern=patterns[assignmentId];
   const matches=pattern?[...body.matchAll(new RegExp(pattern.source,'gi'))]:[];
-  if(matches.length===1&&Number(matches[0][1])<=100)metrics.push({kind:'formal',percent:Number(matches[0][1]),detail:'Explicit formal roadmap credit in owner checkpoint'});
+  if(matches.length===1&&Number(matches[0][1]??matches[0][2])<=100)metrics.push({kind:'formal',percent:Number(matches[0][1]??matches[0][2]),detail:'Explicit formal roadmap credit in owner checkpoint'});
   if(['gathering-v1','gameplay-v1'].includes(assignmentId)&&/\b0 (?:full (?:weighted phases|phase weights)|completed phase weights?)\b/i.test(body))
     metrics.push({kind:'formal',percent:0,detail:'Owner checkpoint explicitly reports zero fully credited phases'});
   if(assignmentId==='builder-manual-v1'){
@@ -80,8 +87,8 @@ export function projectLiveComments(data) {
       // Restrict to one unambiguous explicit HEAD in a checkpoint/session heading.
       if(!/^\s*(?:#{1,6}\s*)?(?:(?:[A-Z /_-]+DEV\s*(?:\/\s*Personal)?\s*)?SESSION\s*\d+|Session\s*\d+)/i.test(row.body))continue;
       // Reservations are in-flight work notices, not completion checkpoints.
-      if(/^\s*(?:#{1,6}\s*)?Session\s*\d+[^\n]{0,80}\breservation\s*:/i.test(row.body))continue;
-      const head=legacyHead(row.body);
+      if(/^\s*(?:#{1,6}\s*)?Session\s*\d+[^\n]{0,80}\breservation(?:\s*:|\s+under)/i.test(row.body))continue;
+      const head=legacyHead(row.body,assignment);
       // Shared assignment sources cannot identify a legacy sender from owner ID alone.
       if(liveReportSources.filter(d=>d.reportSources.some(s=>s.number===n)).length!==1)continue;
       records.push({kind:'checkpoint',assignmentId:assignment.assignmentId,head,source:row.html_url,observedAt:row.created_at,
@@ -139,4 +146,15 @@ export function liveReadinessEvidence(developer,report,live,now=Date.now()) {
     !Array.isArray(latest.blockers)||latest.blockers.length)return false;
   const checkpoint=liveCheckpoint(developer,live,now);
   return !checkpoint||Date.parse(checkpoint.observedAt)<=Date.parse(report.reportedAt);
+}
+
+// A coordination comment may supersede readiness, but must not erase prior
+// progress evidence for the very same observed commit.
+export function liveProgressCheckpoint(developer,live,now=Date.now()){
+ if(!fresh(live?.reports,now))return null;
+ const head=matchHead(developer,live,now);
+ if(!head)return null;
+ const records=live.reports.rows.filter(r=>r.kind==='checkpoint'&&r.assignmentId===developer.assignmentId&&r.head===head&&r.metrics?.length)
+  .sort((a,b)=>Date.parse(b.observedAt)-Date.parse(a.observedAt));
+ return records[0]?{...records[0],exactLiveHead:true}:null;
 }

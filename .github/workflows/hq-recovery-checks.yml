@@ -5,7 +5,7 @@ on:
     paths:
       - 'src/**'
       - 'config/**'
-      - 'scripts/report.mjs'
+      - 'scripts/**'
       - 'tests/**'
       - '.github/workflows/hq-recovery-checks.yml'
 permissions:
@@ -41,6 +41,8 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install playwright && python -m playwright install --with-deps webkit
       - run: node tests/prepare-hq-mobile-fixture.mjs && npm run build
+        env:
+          GITHUB_SHA: ${{ github.event.pull_request.head.sha }}
       - run: |
           node scripts/serve.mjs > /tmp/hq-server.log 2>&1 &
           server=$!

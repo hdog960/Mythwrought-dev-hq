@@ -3,7 +3,7 @@ import { actions, badge, button, el, fields, header, icon, link, list, muted, pa
 import { remainingSessions, roadmapProgress } from './estimates.mjs';
 import { roadmapCompletion } from './hq-progress.mjs';
 import { continuationReadiness } from './hq-readiness.mjs';
-import { liveReportHistory, liveCheckpoint } from './live-reports.mjs';
+import { liveReportHistory, liveCheckpoint, liveProgressCheckpoint } from './live-reports.mjs';
 import { appendReports } from './report-contract.mjs';
 import { freshFeed } from './live-heads.mjs';
 import { ideasPage } from './ideas.mjs';
@@ -258,6 +258,12 @@ function liveAssignmentLine(developer) {
   const checkpoint = navigator.onLine ? liveCheckpoint(developer,liveAssignments) : null;
   const node = el('div', 'muted', observation.source ? link(observation.label, observation.source) : observation.label,
     checkpoint ? el('div','',link(checkpoint.exactLiveHead?'Live exact-HEAD checkpoint':'Recent checkpoint · HEAD not live-verified',checkpoint.source),' · ',time(checkpoint.observedAt)) : null);
+  const branchEvidence=developer.branchQualification;
+  if(branchEvidence){
+    const current=observation.head&&branchEvidence.head===observation.head;
+    node.append(el('div','',link((current?'':'Historical · ')+'Branch checks: '+branchEvidence.state,branchEvidence.source),
+      ' · '+branchEvidence.checkCount+' check runs / '+branchEvidence.statusCount+' statuses', ' · ',time(branchEvidence.observedAt)));
+  }
   node.dataset.liveAssignment = developer.id;
   return node;
 }
@@ -447,7 +453,7 @@ function readinessLine(developer, report) {
 
 function progressLine(developer) {
   const observation=liveAssignmentObservation(developer,navigator.onLine?liveAssignments:null);
-  const value=roadmapCompletion(displayReports(),developer,observation.head,navigator.onLine?liveCheckpoint(developer,liveAssignments):null);
+  const value=roadmapCompletion(displayReports(),developer,observation.head,navigator.onLine?liveProgressCheckpoint(developer,liveAssignments):null);
   const block=el('div','hq-progress');
   block.dataset.roadmapProgress=developer.id;
   const label=value.percent===null?'Unknown':value.percent+'%';

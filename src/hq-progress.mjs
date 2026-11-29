@@ -16,14 +16,14 @@ export function roadmapCompletion(reports, developer, liveHead = null, checkpoin
   const current = liveHead || developer.head;
   const latest = latestFor(reports, developer.assignmentId);
   const plan = roadmapProgress(reports, developer.assignmentId);
-  if (plan && latest) {
+  if (plan && latest && !(checkpoint?.exactLiveHead&&checkpoint.metrics?.length&&latest.commit!==liveHead)) {
     const total = plan.milestones.reduce((sum, m) => sum + m.effort, 0);
     const done = plan.milestones.filter(m => m.complete);
     const weight = done.reduce((sum,m) => sum + m.effort, 0);
     if (Number.isFinite(total) && total > 0 && Number.isFinite(weight)) return {
       percent: Math.min(100, Math.floor(weight / total * 100)), detail: done.length + '/' + plan.milestones.length + ' milestones · effort-weighted',
       scope: 'Roadmap progress, not release acceptance', source: latest.source, head: latest.commit,
-      historical: !current || latest.commit !== current || (developer.reportFeedState !== 'ok' && latest.provenance !== 'live-registered-public-comment'),
+      historical: !current || latest.commit !== current || (latest.provenance==='live-registered-public-comment'&&!liveHead) || (developer.reportFeedState !== 'ok' && latest.provenance !== 'live-registered-public-comment'),
     };
   }
   if(checkpoint?.exactLiveHead&&checkpoint.head===liveHead&&checkpoint.metrics?.length){

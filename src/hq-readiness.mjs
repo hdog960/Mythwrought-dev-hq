@@ -23,6 +23,7 @@ export function continuationReadiness({snapshot,developer,report,live,online=tru
   const observation=liveAssignmentObservation(developer,live,now);
   if (observation.active) return deny('GitHub workflow still active');
   if (observation.head!==developer.head) return deny('Live exact assignment HEAD unavailable or changed');
+  if(!freshFeed(developer.pr!=null?live?.pulls:live?.refs,now,300000)) return deny('Live assignment HEAD observation expired');
   // Readiness remains stricter than the six-minute metadata display rotation.
   if (!freshFeed(live?.runs,now,300000)) return deny('Live workflow observations unavailable');
   // A bounded feed cannot prove absence of unseen work. Positive readiness still

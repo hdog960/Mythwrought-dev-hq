@@ -13,7 +13,7 @@ test('two-minute feed, exact branch evidence, expiration and backoff', async () 
   }});
   assert.equal(assignmentRefreshInterval,120000); assert.equal(calls,2);
   assert.equal(liveAssignmentObservation(dev,live,now()).head,next); assert.equal(liveAssignmentObservation(dev,live,now()).active,true);
-  assert.equal(liveAssignmentObservation(dev,live,now()+300001).head,null);
+  assert.equal(liveAssignmentObservation(dev,live,now()+420001).head,null);
   calls=0; const failed=await readLiveAssignments({now,previous:live,fetcher:async()=>{calls++;return new Response(null,{status:429,headers:{'Retry-After':'1200'}})}});
   assert.equal(calls,1); assert.equal(failed.retryAt,now()+1200000); assert.equal(failed.pulls.state,'unavailable'); assert.equal(failed.pulls.rows[0].head,next);
 });

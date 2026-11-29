@@ -15,7 +15,9 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - run: node scripts/verify-root-release.mjs
       - run: node --check scripts/collect.mjs && node --check src/app.mjs && node --test tests/brainstorm-auth.test.mjs tests/brainstorm.test.mjs tests/live-reports.test.mjs

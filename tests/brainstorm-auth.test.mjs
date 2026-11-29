@@ -74,3 +74,17 @@ test('trusted relay signs only its independently read exact completed task resul
  body={...proposal,events:[{...proposal.events[0],lane:slotIds[1]}]};assert.deepEqual(await signer.produce(slotIds[0]),[]);
  body={...proposal,events:[{...proposal.events[0],body:'password: private-fixture-secret'}]};assert.deepEqual(await signer.produce(slotIds[0]),[]);
 });
+
+import {readFile} from 'node:fs/promises';
+import {isSnapshot} from '../src/model.mjs';
+test('historical branch Pages fallback preserves reviewed slot/assignment separation without claiming fresh observations',async()=>{
+ const snapshot=JSON.parse(await readFile('data/snapshot.json','utf8'));
+ assert.ok(isSnapshot(snapshot));
+ assert.equal(snapshot.developers.filter(d=>d.automationSlot&&!d.historical).length,10);
+ assert.equal(snapshot.developers.filter(d=>d.category==='automatic'&&!d.historical).length,15);
+ assert.equal(snapshot.developers.filter(d=>d.category==='manual'&&!d.historical&&!d.creatorPaused).length,9);
+ assert.equal(snapshot.developers.filter(d=>d.historical&&d.transferredTo==='liquid-v1').length,10);
+ assert.equal(snapshot.developers.filter(d=>d.historical&&d.transferredTo==='polish-v1').length,6);
+ assert.equal(snapshot.brainstorm.state,'disabled');
+ assert.ok(snapshot.developers.every(d=>d.requiredGate===null&&d.head===null));
+});

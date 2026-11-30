@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {reconcileExecutionEvidence as reconcile} from '../src/hq-execution-evidence.mjs';
+const now=Date.parse('2026-11-30T01:30:00Z');
+const r={source:'https://github.com/hdog960/Mythwrought-dev-hq/issues/7#issuecomment-7266087107',observedAt:'2026-11-30T01:00:00Z',completedAt:'2026-11-30T00:59:00Z',provenance:'scheduler-observed',status:'completed',resultAvailable:true,resultMatched:true,truncated:false,failure:false,requiresAction:false};
+const run=rows=>reconcile(rows,{now});
+test('matched completion does not imply delivery',()=>{assert.equal(run([r]).state,'completed-result-matched');assert.equal(run([r]).delivery,'unknown');});
+test('missing or ambiguous result fails closed',()=>{for(const patch of [{resultAvailable:false},{resultMatched:false},{truncated:true},{failure:true},{requiresAction:true},{truncated:undefined}])assert.equal(run([{...r,...patch}]).state,'completed-metadata-only');});
+test('unknown, future, stale, conflicting and reported evidence',()=>{assert.equal(run([]).state,'unknown');assert.equal(run([{...r,observedAt:'2026-12-01T00:00:00Z'}]).state,'unknown');assert.equal(run([{...r,observedAt:'2026-11-28T00:00:00Z'}]).state,'stale');assert.equal(run([r,{...r,status:'failed'}]).reason,'conflicting-observations');assert.equal(run([{...r,provenance:'reported'}]).state,'unknown');});
+test('duplicate clean evidence and private field exclusion',()=>{assert.equal(run([r,r]).state,'completed-result-matched');assert.equal(Object.hasOwn(run([{...r,runId:'private'}]),'runId'),false);});

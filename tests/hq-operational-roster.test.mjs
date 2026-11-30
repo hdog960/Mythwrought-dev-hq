@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {buildOperationalRoster} from '../src/hq-operational-roster.mjs';
+const now=Date.parse('2026-11-30T01:30:00Z');
+const o={id:'business-hq-liaison',source:'https://github.com/hdog960/Mythwrought-dev-hq/issues/7#issuecomment-7266087107',observedAt:'2026-11-30T01:00:00Z',provenance:'scheduler-observed',enabled:false,execution:'completed'};
+const row=observations=>buildOperationalRoster({observations,now}).find(x=>x.id===o.id);
+test('historical and planned roles separate',()=>{const rows=buildOperationalRoster({now});assert.equal(rows.filter(x=>x.lifecycle==='retired').length,10);assert.equal(rows.filter(x=>x.polish).length,6);assert.equal(rows.filter(x=>x.lifecycle==='planned').length,8);assert.equal(rows.filter(x=>x.lifecycle==='configured').length,4);assert.ok(rows.every(x=>x.enabled===null&&x.execution==='unknown'));});
+test('configuration independent of execution',()=>{assert.equal(row([o]).enabled,false);assert.equal(row([o]).execution,'completed');});
+test('reported and fixture not observed',()=>{assert.equal(row([{...o,provenance:'reported'}]).execution,'unknown');assert.equal(row([{...o,provenance:'fixture'}]).enabled,null);});
+test('stale future invalid and conflicting fail closed',()=>{assert.equal(row([{...o,observedAt:'2026-11-28T01:00:00Z'}]).freshness,'stale');assert.equal(row([{...o,observedAt:'2026-12-01T01:00:00Z'}]).execution,'unknown');assert.equal(row([{...o,source:'https://example.com'}]).execution,'unknown');assert.equal(row([o,{...o,enabled:true}]).conflict,true);assert.equal(row([o,{...o,enabled:true}]).enabled,null);});
+test('private fields excluded',()=>assert.equal(Object.hasOwn(row([{...o,taskId:'private'}]),'taskId'),false));

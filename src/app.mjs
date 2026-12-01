@@ -1074,6 +1074,43 @@ function directives() {
 }
 
 function hqOperationsPage() {
+  const fixtureRows = [
+        ['Personal HQ Lead', 'Personal', 'Configured', 'Unknown', 'No observation supplied'],
+        ['Business HQ Liaison', 'Business', 'Configured', 'Stale', 'Sample observation: 2026-11-28 00:15 UTC'],
+        ['Personal HQ Review', 'Personal', 'Configured', 'Unknown', 'No observation supplied'],
+        ['Business HQ Reconciliation', 'Business', 'Configured', 'Fresh (sample only)', 'Sample observation: 2026-11-30 00:45 UTC'],
+        ['Former Business slots', 'Business', 'Retired', 'Historical', 'Not current assignments'],
+        ['Eight prospective brainstorming roles', 'Business', 'Planned', 'Unknown', 'Inactive; no execution inferred']
+      ];
+  const controls = [
+    ['Workspace', 1, ['Personal', 'Business']],
+    ['Lifecycle', 2, ['Configured', 'Retired', 'Planned']],
+    ['Freshness', 3, ['Unknown', 'Stale', 'Fresh (sample only)', 'Historical']]
+  ].map(([label, index, values]) => {
+    const select = el('select', '');
+    select.setAttribute('aria-label', label);
+    for (const value of ['', ...values]) {
+      const option = el('option', '', value || 'All ' + label.toLowerCase());
+      option.value = value;
+      select.append(option);
+    }
+    return { label, index, select };
+  });
+  const fixtureResults = el('div', 'stack');
+  const fixtureCount = muted('');
+  fixtureCount.setAttribute('aria-live', 'polite');
+  function refreshFixtures() {
+    const matches = fixtureRows.filter(record => controls.every(({index, select}) =>
+      !select.value || record[index] === select.value));
+    fixtureCount.textContent = matches.length + ' of ' + fixtureRows.length + ' illustrative rows (not live totals)';
+    fixtureResults.replaceChildren(...matches.map(([name, workspace, lifecycle, freshness, detail]) =>
+      el('div', 'card', [fields([['Role', name], ['Workspace', workspace], ['Lifecycle', lifecycle],
+        ['Freshness', freshness], ['Provenance', 'Fixture — not authenticated'], ['Evidence', detail],
+        ['Execution / delivery', 'Unknown']])])));
+    if (!matches.length) fixtureResults.append(muted('No matching fixture rows.'));
+  }
+  controls.forEach(({select}) => select.addEventListener('change', refreshFixtures));
+  refreshFixtures();
   const source = 'https://github.com/hdog960/Mythwrought-dev-hq/issues/7';
   return [header('HQ operations', 'Separate from game developer assignments and legacy roster totals.'),
     panel('Operational evidence unavailable', [
@@ -1082,17 +1119,8 @@ function hqOperationsPage() {
     ]),
     panel('Fixture preview — not live evidence', [
       muted('Illustrative operational roster only. No scheduler observation, delivery, or production readiness is established. Sample timestamps are fixed, not refreshed by this page.'),
-      ...[
-        ['Personal HQ Lead', 'Personal', 'Configured', 'Unknown', 'No observation supplied'],
-        ['Business HQ Liaison', 'Business', 'Configured', 'Stale', 'Sample observation: 2026-11-28 00:15 UTC'],
-        ['Personal HQ Review', 'Personal', 'Configured', 'Unknown', 'No observation supplied'],
-        ['Business HQ Reconciliation', 'Business', 'Configured', 'Fresh (sample only)', 'Sample observation: 2026-11-30 00:45 UTC'],
-        ['Former Business slots', 'Business', 'Retired', 'Historical', 'Not current assignments'],
-        ['Eight prospective brainstorming roles', 'Business', 'Planned', 'Unknown', 'Inactive; no execution inferred']
-      ].map(([name, workspace, lifecycle, freshness, detail]) =>
-        el('div', 'card', [fields([['Role', name], ['Workspace', workspace], ['Lifecycle', lifecycle],
-          ['Freshness', freshness], ['Provenance', 'Fixture — not authenticated'], ['Evidence', detail],
-          ['Execution / delivery', 'Unknown']])]))
+      fields(controls.map(({label, select}) => [label, select])),
+      fixtureCount, fixtureResults
     ]),
     panel('Fixture dependency and qualification view', [
       muted('Illustrative relationships, not current readiness or a live dependency graph.'),

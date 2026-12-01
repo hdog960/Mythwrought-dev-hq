@@ -23,6 +23,7 @@ const routes = [
   ['inbox', 'Command Center', 'inbox'], ['more', 'More', 'more'],
 ];
 const moreRoutes = [
+  ['hq-operations', 'HQ operations', 'Separate operational ownership and evidence status'],
   ['brainstorm', 'AUTO BRAINSTORM', 'Business developer discussions and creator review'],
   ['notes', 'Creator Notes', 'Private notes stored in this browser'],
   ['congestion', 'Congestion', 'PR reviews, required gates, dependencies, and checkpoint coverage'],
@@ -1072,6 +1073,84 @@ function directives() {
       actions(link(`Read issue #${item.number}`, item.source, 'button'))], { end: badge(item.state, 'purple'), iconName: 'book' })))];
 }
 
+function hqOperationsPage() {
+  const fixtureRows = [
+        ['Personal HQ Lead', 'Personal', 'Configured', 'Unknown', 'No observation supplied'],
+        ['Business HQ Liaison', 'Business', 'Configured', 'Stale', 'Sample observation: 2026-11-28 00:15 UTC'],
+        ['Personal HQ Review', 'Personal', 'Configured', 'Unknown', 'No observation supplied'],
+        ['Business HQ Reconciliation', 'Business', 'Configured', 'Fresh (sample only)', 'Sample observation: 2026-11-30 00:45 UTC'],
+        ['Former Business slots', 'Business', 'Retired', 'Historical', 'Not current assignments'],
+        ['Eight prospective brainstorming roles', 'Business', 'Planned', 'Unknown', 'Inactive; no execution inferred']
+      ];
+  const controls = [
+    ['Workspace', 1, ['Personal', 'Business']],
+    ['Lifecycle', 2, ['Configured', 'Retired', 'Planned']],
+    ['Freshness', 3, ['Unknown', 'Stale', 'Fresh (sample only)', 'Historical']]
+  ].map(([label, index, values]) => {
+    const select = el('select', '');
+    select.setAttribute('aria-label', label);
+    for (const value of ['', ...values]) {
+      const option = el('option', '', value || 'All ' + label.toLowerCase());
+      option.value = value;
+      select.append(option);
+    }
+    return { label, index, select };
+  });
+  const fixtureResults = el('div', 'stack');
+  const fixtureCount = muted('');
+  fixtureCount.setAttribute('aria-live', 'polite');
+  function refreshFixtures() {
+    const matches = fixtureRows.filter(record => controls.every(({index, select}) =>
+      !select.value || record[index] === select.value));
+    fixtureCount.textContent = matches.length + ' of ' + fixtureRows.length + ' illustrative rows (not live totals)';
+    fixtureResults.replaceChildren(...matches.map(([name, workspace, lifecycle, freshness, detail]) =>
+      el('div', 'card', [fields([['Role', name], ['Workspace', workspace], ['Lifecycle', lifecycle],
+        ['Freshness', freshness], ['Provenance', 'Fixture — not authenticated'], ['Evidence', detail],
+        ['Execution / delivery', 'Unknown']])])));
+    if (!matches.length) fixtureResults.append(muted('No matching fixture rows.'));
+  }
+  controls.forEach(({select}) => select.addEventListener('change', refreshFixtures));
+  refreshFixtures();
+  const source = 'https://github.com/hdog960/Mythwrought-dev-hq/issues/7';
+  return [header('HQ operations', 'Separate from game developer assignments and legacy roster totals.'),
+    panel('Operational evidence unavailable', [
+      muted('No qualified B1 operational roster is connected. No live execution, current ownership counts or completion totals are inferred.'),
+      actions(link('Read HQ coordination evidence', source, 'button'))
+    ]),
+    panel('Fixture preview — not live evidence', [
+      muted('Illustrative operational roster only. No scheduler observation, delivery, or production readiness is established. Sample timestamps are fixed, not refreshed by this page.'),
+      fields(controls.map(({label, select}) => [label, select])),
+      fixtureCount, fixtureResults
+    ]),
+    panel('Fixture dependency and qualification view', [
+      muted('Illustrative relationships, not current readiness or a live dependency graph.'),
+      fields([['Current game successor', '#553 — one assignment'],
+        ['Distinct workstreams', '#550 Liquid; #548 Polish; other successor workstreams remain separately attributed'],
+        ['Historical assignments', 'Preserved separately; not additional current owners'],
+        ['Dependency owner', 'World Ascension — example upstream owner; settlement unknown'],
+        ['Original construction', 'Not supplied'], ['Same-ID repairs', 'Not supplied'],
+        ['Candidate qualification', 'Unknown'], ['Final / production qualification', 'Unknown']]),
+      muted('A completed scheduler record alone is metadata, not a matched result. Action-required or missing results cannot establish delivery.'),
+      actions(link('B1 roster candidate', 'https://github.com/hdog960/Mythwrought-dev-hq/pull/10', 'button'),
+        link('B2 evidence candidate', 'https://github.com/hdog960/Mythwrought-dev-hq/pull/11', 'button'))
+    ]),
+    panel('Evidence status guide', [
+      fields([['Configured', 'A task definition exists; execution is not established.'],
+        ['Observed', 'A dated execution receipt exists; attribution and scope must be checked.'],
+        ['Planned', 'Proposed work, not an active assignment.'],
+        ['Retired', 'Historical ownership, not a current assignment.'],
+        ['Unknown', 'No sufficient evidence.'], ['Stale', 'Evidence outside its freshness window.']])
+    ]),
+    panel('Game assignment boundaries', [
+      muted('Current successor #553 must be represented once, with distinct workstreams and preserved historical assignments, when qualified roster evidence is available.'),
+      muted('Original construction and same-ID repairs are separate measures. Candidate checks are not final or production qualification.'),
+      muted('Dependency ownership requires explicit provenance; an administrative receipt alone does not establish settlement.')
+    ]),
+    panel('Safety boundaries', [
+      muted('Signed v2 enrollment remains empty and ingestion disabled. Eight brainstorming roles remain inactive. This view does not change those controls or legacy counts.')
+    ])];
+}
+
 function moreIndex() {
   return [header('More', 'Source health, release evidence, and planning.'),
     el('div', 'cards', moreRoutes.map(([id, title, desc]) =>
@@ -1091,7 +1170,8 @@ function render(navigate = false) {
   const moreView = { coverage, activity, releases, evidence, history, directives, automations, efficiency, congestion: congestionPage,
     blockers: () => [header('Blockers', 'Reported blockers and verified release constraints.'), accountFilter(),
       blockersPanel(snapshot, scopedAssignments(), true)] };
-  if (route === 'more' && sub === 'ideas') content = ideasPage(notify);
+  if (route === 'more' && sub === 'hq-operations') content = hqOperationsPage();
+  else if (route === 'more' && sub === 'ideas') content = ideasPage(notify);
   else if (route === 'more' && sub === 'notes') content = creatorNotesPage({ notify, copy });
   else if (route === 'more' && sub === 'brainstorm') {
     const ledger=snapshot?.brainstorm;
